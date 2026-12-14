@@ -3,6 +3,7 @@
  * and the most important command shape contracts.
  */
 import { assert, assertEquals } from "@std/assert";
+import { InteractionContextType, PermissionFlagsBits } from "discord.js";
 import Commands from "../src/commands.ts";
 import deLocalizations from "../src/languages/slash-commands/de.json" with {
   type: "json",
@@ -22,7 +23,8 @@ const EXPECTED_COMMANDS = [
 
 type CommandJson = {
   name: string;
-  contexts?: number[];
+  contexts?: number[] | null;
+  default_member_permissions?: string | null;
   name_localizations?: Record<string, string>;
   options?: CommandOptionJson[];
 };
@@ -77,6 +79,35 @@ Deno.test("Commands.getRegisterArray includes German command localizations", () 
   for (const commandName of EXPECTED_COMMANDS) {
     const command = commandByName(commands, commandName);
     assert(command.name_localizations?.de);
+  }
+});
+
+Deno.test("Commands.getRegisterArray limits every command but /my-data to servers", () => {
+  for (const command of registryJson()) {
+    // /my-data also works in DMs; its own test checks that.
+    if (command.name === "my-data") continue;
+    assertEquals(
+      command.contexts,
+      [InteractionContextType.Guild],
+      `${command.name} should only be usable in servers`,
+    );
+  }
+});
+
+Deno.test("Only /settings is restricted to administrators by default", () => {
+  for (const command of registryJson()) {
+    if (command.name === "settings") {
+      assertEquals(
+        command.default_member_permissions,
+        PermissionFlagsBits.Administrator.toString(),
+      );
+    } else {
+      assertEquals(
+        command.default_member_permissions ?? undefined,
+        undefined,
+        `${command.name} should be visible to every member by default`,
+      );
+    }
   }
 });
 

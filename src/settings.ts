@@ -7,6 +7,7 @@ import {
   GuildChannel,
   GuildMember,
   MessageFlags,
+  PermissionFlagsBits,
   PermissionsBitField,
   Role,
   SlashCommandBuilder,
@@ -543,6 +544,10 @@ export default class Settings {
       .setDescriptionLocalizations({
         de: deLocalizations.settings_description,
       })
+      // Hide /settings from everyone but administrators (the owner always has
+      // every permission). Server admins can change this under Server Settings
+      // > Integrations; the check in settings() still decides who may use it.
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .addSubcommandGroup((subcommandgroup) =>
         subcommandgroup
           .setName(enLocalizations.settings_mods_name)
