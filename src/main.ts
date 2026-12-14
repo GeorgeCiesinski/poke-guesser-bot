@@ -217,6 +217,11 @@ if (import.meta.main) {
       "TOKEN not found! You must setup the Discord TOKEN as per the README file before running this bot.",
     );
   } else {
-    client.login(mySecret);
+    // Make sure the database is reachable and its tables exist before the
+    // bot starts accepting interactions.
+    await db.connect();
+    await db.prepareDb();
+    console.log("Database ready");
+    await client.login(mySecret);
   }
 }

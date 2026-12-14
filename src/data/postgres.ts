@@ -24,7 +24,8 @@ export default class Database {
   private Lightning = class extends Model {};
 
   /**
-   * Configures Sequelize, initializes all bot models, and starts schema sync.
+   * Configures Sequelize and initializes all bot models. Call `connect` and
+   * `prepareDb` before using the database.
    */
   constructor() {
     const databaseUrl = Deno.env.get("DATABASE_URL")?.trim();
@@ -243,7 +244,6 @@ export default class Database {
         timestamps: false,
       },
     );
-    this.prepareDb();
   }
 
   /**
@@ -258,10 +258,16 @@ export default class Database {
   /**
    * Synchronizes Sequelize models with the database schema.
    *
+   * Missing tables are always created. Altering existing tables to match the
+   * models can change or drop columns, so it only happens when the
+   * `DB_SYNC_ALTER` environment variable is set to `true`.
+   *
    * @returns The Sequelize instance after sync completes.
    */
   async prepareDb(): Promise<Sequelize> {
-    return await this.db.sync({ alter: true });
+    const alter = Deno.env.get("DB_SYNC_ALTER")?.trim().toLowerCase() ===
+      "true";
+    return await this.db.sync({ alter });
   }
 
   /**
