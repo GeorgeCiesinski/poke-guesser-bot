@@ -559,12 +559,60 @@ Deno.test("Reveal.reveal clears encounters and checks lightning", async () => {
   }
 });
 
-Deno.test("Lightning.lightning stores loop count and delegates to explore", async () => {
+Deno.test("Lightning.lightning denies non-moderators without storing loops", async () => {
   const interaction = createInteraction({
     integers: { loops: 5 },
+    member: createGuildMember({ roles: [createRole("role-user")] }),
   });
   let storedLoops: number | undefined;
   const db = createDb({
+    isMod: () => Promise.resolve(false),
+    setLightningLoops: (
+      _guildId: string,
+      _channelId: string,
+      loops: number,
+    ) => {
+      storedLoops = loops;
+      return Promise.resolve();
+    },
+  });
+
+  const originalExplore = Explore.explore;
+  let delegated = false;
+  (Explore as unknown as {
+    explore: typeof Explore.explore;
+  }).explore = () => {
+    delegated = true;
+    return Promise.resolve();
+  };
+
+  try {
+    await Lightning.lightning(interaction as never, db as never);
+    // Stored loops would make the next mod-started encounter chain on catch.
+    assertEquals(storedLoops, undefined);
+    assertEquals(delegated, false);
+    assertEquals(getLastCall(interaction, "deferReply") !== undefined, true);
+    const payload = getLastCall(interaction, "editReply")?.args[0];
+    const embed = embedJsonFromPayload(payload);
+    assertEquals(embed.title, "No Mod");
+    assertMatch(String(embed.description), /\/lightning/);
+  } finally {
+    (Explore as unknown as {
+      explore: typeof Explore.explore;
+    }).explore = originalExplore;
+  }
+});
+
+Deno.test("Lightning.lightning stores loop count and delegates to explore", async () => {
+  const modRole = createRole("role-mod");
+  const interaction = createInteraction({
+    integers: { loops: 5 },
+    member: createGuildMember({ roles: [modRole] }),
+  });
+  let storedLoops: number | undefined;
+  const db = createDb({
+    // Moderation granted through a role, not directly to the member.
+    isMod: (mentionable: unknown) => Promise.resolve(mentionable === modRole),
     setLightningLoops: (
       _guildId: string,
       _channelId: string,
@@ -581,8 +629,10 @@ Deno.test("Lightning.lightning stores loop count and delegates to explore", asyn
   // of that flow are covered by Explore-specific tests above.
   (Explore as unknown as {
     explore: typeof Explore.explore;
-  }).explore = () => {
+  }).explore = (_i: unknown, _db: unknown, preventDefer?: boolean) => {
     delegated = true;
+    // Lightning already deferred the reply before checking permissions.
+    assertEquals(preventDefer, true);
     return Promise.resolve();
   };
 

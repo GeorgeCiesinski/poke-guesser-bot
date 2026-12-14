@@ -29,22 +29,10 @@ export default class Reveal {
   static async reveal(interaction: ChatInputCommandInteraction, db: Database) {
     await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-    let isMod = false;
-    // Moderation can be granted directly to a user or indirectly through any of
-    // their roles, so both paths must be checked before revealing an answer.
-    if (await db.isMod(interaction.member as GuildMember | null)) {
-      isMod = true;
-    } else {
-      if (interaction.member) {
-        const member = interaction.member as GuildMember;
-        for (const [, role] of member.roles.cache) {
-          if (await db.isMod(role)) {
-            isMod = true;
-            break;
-          }
-        }
-      }
-    }
+    const isMod = await Util.isModerator(
+      interaction.member as GuildMember | null,
+      db,
+    );
     if (!isMod) {
       await Util.editReply(
         interaction,
