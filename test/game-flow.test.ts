@@ -603,6 +603,50 @@ Deno.test("Lightning.lightning denies non-moderators without storing loops", asy
   }
 });
 
+Deno.test("Lightning.lightning rejects loop counts below 1 even if Discord does not", async () => {
+  const originalExplore = Explore.explore;
+  let delegated = false;
+  (Explore as unknown as {
+    explore: typeof Explore.explore;
+  }).explore = () => {
+    delegated = true;
+    return Promise.resolve();
+  };
+
+  try {
+    for (const loops of [0, -3, null]) {
+      const interaction = createInteraction({
+        integers: { loops },
+        member: createGuildMember(),
+      });
+      let storedLoops: number | undefined;
+      const db = createDb({
+        isMod: () => Promise.resolve(true),
+        setLightningLoops: (
+          _guildId: string,
+          _channelId: string,
+          stored: number,
+        ) => {
+          storedLoops = stored;
+          return Promise.resolve();
+        },
+      });
+
+      await Lightning.lightning(interaction as never, db as never);
+
+      assertEquals(storedLoops, undefined, `loops=${loops}`);
+      const payload = getLastCall(interaction, "editReply")?.args[0];
+      const embed = embedJsonFromPayload(payload);
+      assertEquals(embed.title, "Invalid Loop Count", `loops=${loops}`);
+    }
+    assertEquals(delegated, false);
+  } finally {
+    (Explore as unknown as {
+      explore: typeof Explore.explore;
+    }).explore = originalExplore;
+  }
+});
+
 Deno.test("Lightning.lightning stores loop count and delegates to explore", async () => {
   const modRole = createRole("role-mod");
   const interaction = createInteraction({

@@ -40,6 +40,7 @@ export default class Lightning {
     preventDefer: boolean = false,
   ) {
     if (!preventDefer) await interaction.deferReply(); // PokeBot is thinking
+    const lang = await Language.getLanguage(interaction.guildId!, db);
 
     // Check before persisting loop state: otherwise a denied request would leave
     // loops behind that chain encounters after the next mod-started catch.
@@ -49,7 +50,6 @@ export default class Lightning {
         db,
       ))
     ) {
-      const lang = await Language.getLanguage(interaction.guildId!, db);
       await Util.editReply(
         interaction,
         lang.obj["lightning_no_mod_title"],
@@ -59,7 +59,18 @@ export default class Lightning {
       return;
     }
 
-    const loops = interaction.options.getInteger("loops")!;
+    // Discord enforces the option's min value, but don't rely on it: a count
+    // below 1 would store a negative (truthy) remaining count and chain anyway.
+    const loops = interaction.options.getInteger("loops");
+    if (loops === null || !Number.isInteger(loops) || loops < 1) {
+      await Util.editReply(
+        interaction,
+        lang.obj["lightning_invalid_loops_title"],
+        lang.obj["lightning_invalid_loops_description"],
+        lang,
+      );
+      return;
+    }
     const remainingLoops = loops - 1;
 
     console.log(
