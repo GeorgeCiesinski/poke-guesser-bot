@@ -1,12 +1,11 @@
 name: Build
 
-permissions:
-  packages: "write"
+permissions: {}
 
 on:
   push:
     branches:
-      - main
+      - master
       - develop
   pull_request:
   workflow_dispatch:
@@ -17,13 +16,15 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+  IMAGE_NAME: georgeciesinski/poke-guesser-bot
 
 jobs:
   build:
     name: "Build"
     runs-on: ubuntu-latest
-    env:
-      IMAGE_NAME: "georgeciesinski/poke-guesser-bot"
+    permissions:
+      contents: "read"
+      packages: "write"
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,24 +42,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build docker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      # latest = master (the default branch), plus a tag per branch and per
+      # commit, so develop builds no longer overwrite latest.
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
-          context: .
-          push: false
-          load: true
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          file: ./Dockerfile
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}
-          cache-to: type=inline
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=branch
+            type=ref,event=pr
+            type=sha
 
-      - name: Push docker image
-        if: github.event_name == 'push'
+      # Only pushes write the build cache, so pull requests cannot poison it.
+      - name: Build and push docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          push: true
-          tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           file: ./Dockerfile
-          cache-from: type=registry,ref=${{ env.IMAGE_NAME }}
-          cache-to: type=inline
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:buildcache
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0}/{1}:buildcache,mode=max', env.REGISTRY, env.IMAGE_NAME) || '' }}

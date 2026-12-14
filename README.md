@@ -130,6 +130,8 @@ Start the Deno bot and PostgreSQL with Docker Compose:
 docker compose up -d
 ```
 
+The compose file uses the prebuilt image from GitHub Container Registry. `latest` is built from `master`; `develop` (and a `sha-<commit>` tag for every build) are available for testing unreleased changes. Use `docker compose up -d --build` to build from your local checkout instead.
+
 To stop the bot:
 
 ```sh
