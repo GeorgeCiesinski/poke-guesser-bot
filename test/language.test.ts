@@ -28,3 +28,18 @@ Deno.test("Language.getLanguage loads German strings when configured", async () 
   assertExists(lang.obj.help_player_title);
   assertEquals(lang.obj.help_player_title, deDE.help_player_title);
 });
+
+Deno.test("Language files define the same keys", () => {
+  const enKeys = Object.keys(enUS).sort();
+  const deKeys = Object.keys(deDE).sort();
+  assertEquals(
+    enKeys.filter((key) => !deKeys.includes(key)),
+    [],
+    "keys missing in de_DE.json",
+  );
+  assertEquals(
+    deKeys.filter((key) => !enKeys.includes(key)),
+    [],
+    "keys missing in en_US.json",
+  );
+});
