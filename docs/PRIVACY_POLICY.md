@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last Updated: June 20, 2026
+Last Updated: December 14, 2026
 
 ## 1. Overview
 
@@ -95,6 +95,7 @@ By default, the Bot retains stored data until it is changed or removed through n
 
 - Score updates or moderator score commands
 - `/settings reset` or related configuration changes
+- `/my-data delete`, which deletes your own data
 - Manual database maintenance by the operator
 
 **Removing the Bot from a Discord server does not automatically delete stored data** unless the operator configures cleanup or deletes the database.
@@ -103,13 +104,20 @@ Operators decide how long to keep backups and when to purge old records.
 
 ## 8. Your Choices and Rights
 
-What you can do depends on who operates the Bot:
+Every user can access and delete their own data directly in Discord, in any server with the Bot or in a direct message to it:
+
+- **`/my-data download`** returns a JSON file with your scores and the servers where you were made a Bot moderator directly.
+- **`/my-data delete`** permanently deletes that data after you confirm. If you were made a moderator directly, you lose that access. Access through a role is not affected.
+
+Both commands cover every server that uses the same Bot instance. Backups kept by the operator are outside their reach.
+
+Beyond that, what you can do depends on who operates the Bot:
 
 - **Players:** Contact your Discord server administrators if you want information about scores or settings in that server, or if you want moderator actions reviewed.
 - **Server administrators / operators:** You can reset Bot settings, adjust or remove scores, remove the Bot from your server, and delete data from your database.
 - **All users:** You may stop interacting with the Bot at any time.
 
-Privacy rights (such as access, correction, or deletion requests) should generally be directed to the **instance operator**, because they control the database for your server.
+Other privacy requests (such as correction, or deletion from backups) should be directed to the **instance operator**, because they control the database for your server.
 
 For questions about the open-source project or this policy document, open an issue on the [GitHub repository](https://github.com/GeorgeCiesinski/poke-guesser-bot/issues).
 

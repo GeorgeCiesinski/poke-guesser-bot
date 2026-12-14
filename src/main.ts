@@ -66,9 +66,11 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
  * @param interaction The interaction that failed.
  */
 async function reportInteractionError(interaction: Interaction) {
-  if (!interaction.isRepliable() || !interaction.guildId) return;
+  if (!interaction.isRepliable()) return;
   try {
-    const lang = await Language.getLanguage(interaction.guildId, db);
+    const lang = interaction.guildId
+      ? await Language.getLanguage(interaction.guildId, db)
+      : await Language.getLanguageByCode();
     const payload = {
       embeds: [
         Util.returnEmbed(
@@ -95,6 +97,14 @@ async function reportInteractionError(interaction: Interaction) {
  * @param interaction The incoming Discord interaction.
  */
 async function handleInteraction(interaction: Interaction) {
+  if (
+    interaction.isChatInputCommand() && interaction.commandName === "my-data"
+  ) {
+    // Users can always reach their own data: the command also works in direct
+    // messages and ignores the channel allowlist. Its replies are ephemeral.
+    await Commands.myData(interaction, db);
+    return;
+  }
   if (!interaction.guild?.available) {
     console.warn(
       "Guild not available: interaction.guild.available is either null or false",

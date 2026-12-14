@@ -1,0 +1,257 @@
+/**
+ * Implements `/my-data`, which lets any user download or delete the data the
+ * bot stores about them (GDPR right of access and right to erasure).
+ */
+import { Buffer } from "node:buffer";
+import {
+  ActionRowBuilder,
+  AttachmentBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ChatInputCommandInteraction,
+  ComponentType,
+  InteractionContextType,
+  MessageFlags,
+  SlashCommandBuilder,
+} from "discord.js";
+import Language from "./language.ts";
+import Util from "./util.ts";
+import Database from "./data/postgres.ts";
+import enLocalizations from "./languages/slash-commands/en.json" with {
+  type: "json",
+};
+import deLocalizations from "./languages/slash-commands/de.json" with {
+  type: "json",
+};
+
+type Lang = Awaited<ReturnType<typeof Language.getLanguage>>;
+
+/** Custom ids of the delete confirmation buttons. */
+export const DELETE_CONFIRM_ID = "myDataDeleteConfirm";
+export const DELETE_CANCEL_ID = "myDataDeleteCancel";
+
+/** How long the delete confirmation buttons wait for a click. */
+export const DELETE_CONFIRM_TIMEOUT_MS = 60_000;
+
+/** Embed color for the destructive delete confirmation. */
+const WARNING_COLOR = 0xed4245;
+
+export default class MyData {
+  /**
+   * Handles `/my-data download` and `/my-data delete`.
+   *
+   * All replies are ephemeral, so only the invoking user sees their data. The
+   * command covers every guild, because one operator's database holds the
+   * data of all guilds the bot is in, and it also works in a direct message to
+   * the bot, so users can reach it after leaving a server.
+   *
+   * @param interaction The Discord slash-command interaction.
+   * @param db The database holding the user's data.
+   */
+  static async myData(
+    interaction: ChatInputCommandInteraction,
+    db: Database,
+  ) {
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const lang = interaction.guildId
+      ? await Language.getLanguage(interaction.guildId, db)
+      : await Language.getLanguageByCode();
+    switch (interaction.options.getSubcommand()) {
+      case "download":
+        await MyData.download(interaction, db, lang);
+        break;
+      case "delete":
+        await MyData.delete(interaction, db, lang);
+        break;
+    }
+  }
+
+  /**
+   * Replies with the user's data as an attached JSON file.
+   */
+  private static async download(
+    interaction: ChatInputCommandInteraction,
+    db: Database,
+    lang: Lang,
+  ) {
+    const userId = interaction.user.id;
+    const data = await db.getUserData(userId);
+    if (data.scores.length < 1 && data.modEntries.length < 1) {
+      await Util.editReply(
+        interaction,
+        lang.obj["my_data_nothing_stored_title"],
+        lang.obj["my_data_nothing_stored_description"],
+        lang,
+      );
+      return;
+    }
+    const json = JSON.stringify(
+      {
+        userId,
+        exportedAt: new Date().toISOString(),
+        scores: data.scores,
+        moderatorEntries: data.modEntries,
+      },
+      null,
+      2,
+    );
+    const file = new AttachmentBuilder(Buffer.from(json, "utf8"), {
+      name: `my-data-${userId}.json`,
+    });
+    const embed = Util.returnEmbed(
+      lang.obj["my_data_download_title"],
+      MyData.fillCounts(
+        lang.obj["my_data_download_description"],
+        data.scores.length,
+        data.modEntries.length,
+      ),
+      lang,
+    ).embed;
+    await interaction.editReply({ embeds: [embed], files: [file] });
+  }
+
+  /**
+   * Asks the user to confirm, then deletes their data.
+   */
+  private static async delete(
+    interaction: ChatInputCommandInteraction,
+    db: Database,
+    lang: Lang,
+  ) {
+    const data = await db.getUserData(interaction.user.id);
+    if (data.scores.length < 1 && data.modEntries.length < 1) {
+      await Util.editReply(
+        interaction,
+        lang.obj["my_data_nothing_stored_title"],
+        lang.obj["my_data_nothing_stored_description"],
+        lang,
+      );
+      return;
+    }
+    const buttons = new ActionRowBuilder<ButtonBuilder>().setComponents(
+      new ButtonBuilder()
+        .setCustomId(DELETE_CONFIRM_ID)
+        .setLabel(lang.obj["my_data_delete_confirm_button"])
+        .setStyle(ButtonStyle.Danger),
+      new ButtonBuilder()
+        .setCustomId(DELETE_CANCEL_ID)
+        .setLabel(lang.obj["my_data_delete_cancel_button"])
+        .setStyle(ButtonStyle.Secondary),
+    );
+    const prompt = await interaction.editReply({
+      embeds: [
+        Util.returnEmbed(
+          lang.obj["my_data_delete_confirm_title"],
+          MyData.fillCounts(
+            lang.obj["my_data_delete_confirm_description"],
+            data.scores.length,
+            data.modEntries.length,
+          ),
+          lang,
+          WARNING_COLOR,
+        ).embed,
+      ],
+      components: [buttons],
+    });
+    const click = await prompt.awaitMessageComponent({
+      componentType: ComponentType.Button,
+      filter: (i) => i.user.id === interaction.user.id,
+      time: DELETE_CONFIRM_TIMEOUT_MS,
+    }).catch((err) => {
+      // Not clicking in time is expected and ends in a collector error.
+      if (err?.code !== "InteractionCollectorError") throw err;
+      return null;
+    });
+    if (!click) {
+      await interaction.editReply({
+        embeds: [
+          Util.returnEmbed(
+            lang.obj["my_data_delete_timeout_title"],
+            lang.obj["my_data_delete_timeout_description"],
+            lang,
+          ).embed,
+        ],
+        components: [],
+      });
+      return;
+    }
+    if (click.customId !== DELETE_CONFIRM_ID) {
+      await click.update({
+        embeds: [
+          Util.returnEmbed(
+            lang.obj["my_data_delete_cancelled_title"],
+            lang.obj["my_data_delete_cancelled_description"],
+            lang,
+          ).embed,
+        ],
+        components: [],
+      });
+      return;
+    }
+    const deleted = await db.deleteUserData(interaction.user.id);
+    await click.update({
+      embeds: [
+        Util.returnEmbed(
+          lang.obj["my_data_delete_success_title"],
+          MyData.fillCounts(
+            lang.obj["my_data_delete_success_description"],
+            deleted.scores,
+            deleted.modEntries,
+          ),
+          lang,
+        ).embed,
+      ],
+      components: [],
+    });
+  }
+
+  /** Fills the `{scores}` and `{mods}` placeholders of a localized string. */
+  private static fillCounts(text: string, scores: number, mods: number) {
+    return text.replace("{scores}", String(scores)).replace(
+      "{mods}",
+      String(mods),
+    );
+  }
+
+  /**
+   * Builds the Discord slash-command definition for `/my-data`.
+   *
+   * @returns The localized slash-command builder.
+   */
+  static getRegisterObject() {
+    return new SlashCommandBuilder()
+      .setName(enLocalizations.my_data_name)
+      .setNameLocalizations({
+        de: deLocalizations.my_data_name,
+      })
+      .setDescription(enLocalizations.my_data_description)
+      .setDescriptionLocalizations({
+        de: deLocalizations.my_data_description,
+      })
+      // Also usable in a direct message to the bot, for users who are no
+      // longer in a server that has it.
+      .setContexts(InteractionContextType.Guild, InteractionContextType.BotDM)
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName(enLocalizations.my_data_download_name)
+          .setNameLocalizations({
+            de: deLocalizations.my_data_download_name,
+          })
+          .setDescription(enLocalizations.my_data_download_description)
+          .setDescriptionLocalizations({
+            de: deLocalizations.my_data_download_description,
+          })
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName(enLocalizations.my_data_delete_name)
+          .setNameLocalizations({
+            de: deLocalizations.my_data_delete_name,
+          })
+          .setDescription(enLocalizations.my_data_delete_description)
+          .setDescriptionLocalizations({
+            de: deLocalizations.my_data_delete_description,
+          })
+      );
+  }
+}

@@ -1,6 +1,7 @@
 /**
  * Provides the Sequelize-backed persistence layer for guild settings, scores,
- * active encounters, artwork, explore cooldowns, and lightning state.
+ * active encounters, artwork, explore cooldowns, lightning state, and the
+ * per-user data export and deletion behind `/my-data`.
  */
 import { DataTypes, Model, Sequelize } from "sequelize";
 import LanguageApi from "../language.ts";
@@ -1157,6 +1158,63 @@ export default class Database {
     } else {
       return null;
     }
+  }
+
+  /**
+   * Collects every stored row that refers to a user, across all guilds.
+   *
+   * Scores and moderator entries granted directly to the user are the only
+   * per-user data the bot stores; everything else is keyed by guild or
+   * channel. Moderator entries for roles are not personal data and are left
+   * out.
+   *
+   * @param userId The Discord user id.
+   * @returns The user's scores and direct moderator entries per guild.
+   */
+  async getUserData(userId: string): Promise<{
+    scores: { serverId: string; score: number }[];
+    modEntries: { serverId: string }[];
+  }> {
+    const scores = await this.Score.findAll({
+      where: { userId },
+      order: [["serverId", "ASC"]],
+    });
+    const mods = await this.Mod.findAll({
+      where: { mentionableId: userId, isUser: true },
+      order: [["serverId", "ASC"]],
+    });
+    return {
+      scores: scores.map((row) => ({
+        serverId: row.getDataValue("serverId"),
+        score: row.getDataValue("score"),
+      })),
+      modEntries: mods.map((row) => ({
+        serverId: row.getDataValue("serverId"),
+      })),
+    };
+  }
+
+  /**
+   * Deletes every stored row that refers to a user, across all guilds, in one
+   * transaction. See `getUserData` for what that covers.
+   *
+   * @param userId The Discord user id.
+   * @returns How many score rows and moderator entries were removed.
+   */
+  async deleteUserData(
+    userId: string,
+  ): Promise<{ scores: number; modEntries: number }> {
+    return await this.db.transaction(async (transaction) => {
+      const scores = await this.Score.destroy({
+        where: { userId },
+        transaction,
+      });
+      const modEntries = await this.Mod.destroy({
+        where: { mentionableId: userId, isUser: true },
+        transaction,
+      });
+      return { scores, modEntries };
+    });
   }
 
   /**

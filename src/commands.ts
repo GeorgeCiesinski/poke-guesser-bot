@@ -11,6 +11,7 @@ import Lightning from "./lightning.ts";
 import Reveal from "./reveal.ts";
 import Mod from "./mod.ts";
 import Catch from "./catch.ts";
+import MyData from "./myData.ts";
 
 export default class Commands {
   /**
@@ -28,6 +29,7 @@ export default class Commands {
       Lightning.getRegisterObject(),
       Reveal.getRegisterObject(),
       Mod.getRegisterObject(),
+      MyData.getRegisterObject(),
     ];
   }
 
@@ -57,4 +59,7 @@ export default class Commands {
 
   /** Handles the `/mod` command. */
   static mod = Mod.mod;
+
+  /** Handles the `/my-data` command. */
+  static myData = MyData.myData;
 }

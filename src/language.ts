@@ -4,6 +4,9 @@
  */
 import Database from "./data/postgres.ts";
 
+/** The language used when a guild has none configured, and outside guilds. */
+export const DEFAULT_LANGUAGE_CODE = "en_US";
+
 export default class Language {
   /**
    * Loads the localized string table selected for a guild.
@@ -16,7 +19,18 @@ export default class Language {
     guildId: string,
     db: Database,
   ): Promise<{ code: string; obj: { [key: string]: string } }> {
-    const languageCode = await db.getLanguageCode(guildId);
+    return await Language.getLanguageByCode(await db.getLanguageCode(guildId));
+  }
+
+  /**
+   * Loads the localized string table for a language code.
+   *
+   * @param languageCode The language code matching a language JSON file.
+   * @returns The language code and its string lookup object.
+   */
+  static async getLanguageByCode(
+    languageCode: string = DEFAULT_LANGUAGE_CODE,
+  ): Promise<{ code: string; obj: { [key: string]: string } }> {
     // Dynamic import keeps language JSON files out of the hot path until a guild
     // actually requests the corresponding localization.
     const language: { [key: string]: string } = (await import(
