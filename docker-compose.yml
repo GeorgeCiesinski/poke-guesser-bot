@@ -9,7 +9,6 @@ services:
     networks:
       - default
     volumes:
-      - ${PWD}/docker-sql-init.sql:/docker-entrypoint-initdb.d/init.sql
       - ./data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres"]

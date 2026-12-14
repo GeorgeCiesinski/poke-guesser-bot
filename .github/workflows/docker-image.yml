@@ -5,13 +5,19 @@ permissions:
 
 on:
   push:
-    branches: ["master", "main", "develop"]
+    branches: ["master", "develop"]
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: docker-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  smoke-test:
+    name: Smoke test image with PostgreSQL
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       COMPOSE_FILE: .ci/docker-compose.yml
     steps:
@@ -20,7 +26,19 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the Docker image
-        run: docker compose build --no-cache
-      - name: Test the Docker image
-        run: docker compose up --abort-on-container-exit
-        timeout-minutes: 30
+        run: docker compose build
+      - name: Start the bot against PostgreSQL
+        # The dummy token makes the bot exit with an error after the database
+        # step, so the exit code is ignored here and the logs are checked.
+        run: docker compose up --abort-on-container-exit || true
+      - name: Check that the bot prepared the database and then failed login
+        run: |
+          docker compose logs poke-guesser-bot | tee bot.log
+          grep -q "Database ready" bot.log
+          grep -q "TokenInvalid" bot.log
+          exit_code=$(docker inspect -f '{{.State.ExitCode}}' poke-guesser-bot)
+          echo "Bot exit code: $exit_code"
+          test "$exit_code" -ne 0
+      - name: Clean up
+        if: always()
+        run: docker compose down --volumes
