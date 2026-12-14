@@ -12,5 +12,10 @@
   },
   "fmt": {
     "proseWrap": "preserve"
+  },
+  "test": {
+    "include": [
+      "test/"
+    ]
   }
 }
