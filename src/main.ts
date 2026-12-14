@@ -23,19 +23,11 @@ import Database from "./data/postgres.ts";
 const mySecret = Deno.env.has("TOKEN") ? Deno.env.get("TOKEN") : null; // Discord Token
 
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.DirectMessages,
-    GatewayIntentBits.MessageContent,
-  ],
-  partials: [
-    Partials.User,
-    Partials.Channel,
-    Partials.GuildMember,
-    Partials.Message,
-    Partials.Reaction,
-  ],
+  // The bot only uses slash commands, buttons and modals, which arrive as
+  // interactions. Messages and reactions are never read, so the message
+  // intents (including the privileged MessageContent intent) are not needed.
+  intents: [GatewayIntentBits.Guilds],
+  partials: [Partials.Channel, Partials.GuildMember],
 }); // Discord Object
 
 const db = new Database();
