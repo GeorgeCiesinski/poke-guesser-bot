@@ -166,20 +166,55 @@ export default class Util {
     return mentionable instanceof Role;
   }
 
+  /** How long the PokeAPI Pokemon list is reused before it is fetched again. */
+  private static readonly POKEMON_LIST_TTL_MS = 24 * 60 * 60 * 1000;
+
+  /** Ids from here on are alternate forms (megas, regional forms, ...). */
+  private static readonly FIRST_FORM_ID = 10000;
+
+  private static pokemonListCache:
+    | { fetchedAt: number; list: { name: string; url: string }[] }
+    | null = null;
+
+  /** Drops the cached Pokemon list so the next call fetches it again. */
+  static resetPokemonListCache() {
+    Util.pokemonListCache = null;
+  }
+
   /**
    * Selects a random Pokemon from PokeAPI's Pokemon endpoint.
+   *
+   * Alternate forms are skipped because they have no species entry with
+   * localized names, and the list is cached because it rarely changes.
    *
    * @returns The randomly selected Pokemon resource name and URL.
    */
   static async generatePokemon(): Promise<{ name: string; url: string }> {
-    // The limit intentionally exceeds the current count so newly added Pokemon
-    // are included without changing the code.
-    const res: Response = await fetch(
-      "https://pokeapi.co/api/v2/pokemon/?limit=2000",
-    );
-    const json = await res.json();
-    const result: { name: string; url: string }[] = json.results;
-    return result[Math.floor(Math.random() * result.length)];
+    const cache = Util.pokemonListCache;
+    let list: { name: string; url: string }[];
+    if (cache && Date.now() - cache.fetchedAt < Util.POKEMON_LIST_TTL_MS) {
+      list = cache.list;
+    } else {
+      // The limit intentionally exceeds the current count so newly added
+      // Pokemon are included without changing the code.
+      const res: Response = await fetch(
+        "https://pokeapi.co/api/v2/pokemon/?limit=2000",
+      );
+      if (!res.ok) {
+        throw new Error(`PokeAPI Pokemon list request failed: ${res.status}`);
+      }
+      const json = await res.json();
+      const results: { name: string; url: string }[] = json.results;
+      list = results.filter((pokemon) => {
+        const id = Number(pokemon.url.match(/\/(\d+)\/?$/)?.[1]);
+        return id > 0 && id < Util.FIRST_FORM_ID;
+      });
+      if (list.length === 0) {
+        throw new Error("PokeAPI returned no usable Pokemon");
+      }
+      Util.pokemonListCache = { fetchedAt: Date.now(), list };
+    }
+    return list[Math.floor(Math.random() * list.length)];
   }
 
   /**
@@ -190,6 +225,9 @@ export default class Util {
    */
   static async fetchSprite(url: string): Promise<FetchSpriteType> {
     const res: Response = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`PokeAPI sprite request failed: ${res.status} ${url}`);
+    }
     const json = await res.json();
     const sprites: FetchSpriteType = {
       back_default: json.sprites.back_default,
@@ -234,6 +272,7 @@ export default class Util {
       const res = await fetch(
         `https://pokeapi.co/api/v2/pokemon-species/${nameOrId}/`,
       );
+      if (!res.ok) return null;
       const json = await res.json();
       const names: { language: { name: string; url: string }; name: string }[] =
         json.names;

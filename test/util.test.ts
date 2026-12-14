@@ -183,24 +183,39 @@ Deno.test("Util.generatePokemon selects a random PokeAPI result", async () => {
   // and does not make a live PokeAPI request.
   globalThis.fetch = (() =>
     Promise.resolve({
+      ok: true,
       json: () =>
         Promise.resolve({
           results: [
-            { name: "bulbasaur", url: "1" },
-            { name: "ivysaur", url: "2" },
-            { name: "venusaur", url: "3" },
-            { name: "charmander", url: "4" },
+            { name: "bulbasaur", url: "https://pokeapi.co/api/v2/pokemon/1/" },
+            { name: "ivysaur", url: "https://pokeapi.co/api/v2/pokemon/2/" },
+            { name: "venusaur", url: "https://pokeapi.co/api/v2/pokemon/3/" },
+            {
+              name: "charmander",
+              url: "https://pokeapi.co/api/v2/pokemon/4/",
+            },
+            // Alternate forms have no species names and must be skipped.
+            {
+              name: "venusaur-mega",
+              url: "https://pokeapi.co/api/v2/pokemon/10033/",
+            },
           ],
         }),
     } as Response)) as typeof fetch;
   Math.random = () => 0.75;
 
   try {
+    Util.resetPokemonListCache();
     assertEquals(await Util.generatePokemon(), {
       name: "charmander",
-      url: "4",
+      url: "https://pokeapi.co/api/v2/pokemon/4/",
     });
+    // The second call must reuse the cached list instead of fetching again.
+    globalThis.fetch = (() =>
+      Promise.reject(new Error("should use cache"))) as typeof fetch;
+    assertEquals((await Util.generatePokemon()).name, "charmander");
   } finally {
+    Util.resetPokemonListCache();
     globalThis.fetch = originalFetch;
     Math.random = originalRandom;
   }
@@ -210,6 +225,7 @@ Deno.test("Util.fetchSprite maps PokeAPI sprite payloads", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (() =>
     Promise.resolve({
+      ok: true,
       json: () =>
         Promise.resolve({
           sprites: {
@@ -257,6 +273,7 @@ Deno.test("Util.fetchNames maps species names and returns null on failure", asyn
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (() =>
     Promise.resolve({
+      ok: true,
       json: () =>
         Promise.resolve({
           names: [
