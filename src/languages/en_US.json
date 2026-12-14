@@ -195,5 +195,7 @@
   "username_mode_1": "Nickname if exists -> Username",
   "username_mode_2": "Display Name if exists -> Username",
   "username_mode_3": "Display Name if exists -> Nickname if exists -> Username",
-  "username_mode_4": "Always Username"
+  "username_mode_4": "Always Username",
+  "unexpected_error_title": "Something went wrong",
+  "unexpected_error_description": "An unexpected error occurred while handling this command. Please try again later."
 }

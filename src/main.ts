@@ -44,7 +44,65 @@ client.on(Events.ClientReady, () => {
   console.log(`Logged in as ${client.user?.tag}!`);
 });
 
+client.on(Events.Error, (err) => {
+  console.error("Discord client error:", err);
+});
+
+// Deno terminates the process on unhandled promise rejections. Log them
+// instead so a single failed request cannot take the bot offline.
+globalThis.addEventListener("unhandledrejection", (event) => {
+  console.error("Unhandled promise rejection:", event.reason);
+  event.preventDefault();
+});
+
 client.on(Events.InteractionCreate, async (interaction: Interaction) => {
+  try {
+    await handleInteraction(interaction);
+  } catch (err) {
+    console.error(
+      `Error while handling interaction ${interaction.id}:`,
+      err,
+    );
+    await reportInteractionError(interaction);
+  }
+});
+
+/**
+ * Tells the user that their interaction failed, without throwing if Discord
+ * rejects the message (e.g. because the interaction already expired).
+ *
+ * @param interaction The interaction that failed.
+ */
+async function reportInteractionError(interaction: Interaction) {
+  if (!interaction.isRepliable() || !interaction.guildId) return;
+  try {
+    const lang = await Language.getLanguage(interaction.guildId, db);
+    const payload = {
+      embeds: [
+        Util.returnEmbed(
+          lang.obj["unexpected_error_title"],
+          lang.obj["unexpected_error_description"],
+          lang,
+        ).embed,
+      ],
+      flags: MessageFlags.Ephemeral as const,
+    };
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp(payload);
+    } else {
+      await interaction.reply(payload);
+    }
+  } catch (err) {
+    console.error("Could not report interaction error to the user:", err);
+  }
+}
+
+/**
+ * Routes an interaction to the matching command or component handler.
+ *
+ * @param interaction The incoming Discord interaction.
+ */
+async function handleInteraction(interaction: Interaction) {
   if (!interaction.guild?.available) {
     console.warn(
       "Guild not available: interaction.guild.available is either null or false",
@@ -64,28 +122,28 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
       ) {
         switch (interaction.commandName) {
           case "help":
-            Commands.help(interaction, db);
+            await Commands.help(interaction, db);
             break;
           case "settings":
-            Commands.settings(interaction, db);
+            await Commands.settings(interaction, db);
             break;
           case "leaderboard":
-            Commands.leaderboard(interaction, db);
+            await Commands.leaderboard(interaction, db);
             break;
           case "score":
-            Commands.score(interaction, db);
+            await Commands.score(interaction, db);
             break;
           case "explore":
-            Commands.explore(interaction, db);
+            await Commands.explore(interaction, db);
             break;
           case "lightning":
-            Commands.lightning(interaction, db);
+            await Commands.lightning(interaction, db);
             break;
           case "reveal":
-            Commands.reveal(interaction, db);
+            await Commands.reveal(interaction, db);
             break;
           case "mod":
-            Commands.mod(interaction, db);
+            await Commands.mod(interaction, db);
             break;
         }
       } else {
@@ -147,7 +205,7 @@ client.on(Events.InteractionCreate, async (interaction: Interaction) => {
       }
     }
   }
-});
+}
 
 if (import.meta.main) {
   // Bot Login
