@@ -267,6 +267,7 @@ export default class Lightning {
               .setDescriptionLocalizations({
                 de: deLocalizations.lightning_start_loops_description,
               })
+              .setMinValue(1)
               .setRequired(true)
           )
       );
