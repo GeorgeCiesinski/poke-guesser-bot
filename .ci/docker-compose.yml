@@ -1,17 +1,20 @@
 services:
   db:
-    image: postgres:17.2-bookworm
+    image: postgres:18-trixie
     container_name: poke-guesser-postgres
     restart: "no"
     environment:
-      # POSTGRES_HOST_AUTH_METHOD: trust
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: pokebot
     networks:
       - default
-    volumes:
-      - ${PWD}/docker-sql-init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
   poke-guesser-bot:
     build:
       context: ../.
@@ -20,13 +23,17 @@ services:
     restart: "no"
     image: poke-guesser-bot
     environment:
+      # Not a real token: the smoke test only checks that the bot reaches the
+      # database and creates its tables. The Discord login fails afterwards.
+      TOKEN: ci-smoke-test
       POSTGRES_HOST: db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_PORT: 5432
       POSTGRES_DB: pokebot
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - default
 networks:

@@ -1,2 +1,18 @@
+# Secrets and local environment files
 .env
+*.env
+!example.env
+
+# Local Postgres data directory used by docker-compose.yml
+data/
+
+# Not needed at runtime
+.git/
+.github/
+.ci/
+.vscode/
+build/
+docs/
+test/
 node_modules/
+*.md

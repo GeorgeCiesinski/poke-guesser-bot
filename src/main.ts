@@ -205,15 +205,22 @@ async function handleInteraction(interaction: Interaction) {
 if (import.meta.main) {
   // Bot Login
   if (!mySecret) {
-    console.log(
+    console.error(
       "TOKEN not found! You must setup the Discord TOKEN as per the README file before running this bot.",
     );
-  } else {
+    Deno.exit(1);
+  }
+  try {
     // Make sure the database is reachable and its tables exist before the
     // bot starts accepting interactions.
     await db.connect();
     await db.prepareDb();
     console.log("Database ready");
     await client.login(mySecret);
+  } catch (err) {
+    // Exit non-zero so Docker and other process managers see the failure;
+    // otherwise the unhandledrejection guard above would swallow it.
+    console.error("Startup failed:", err);
+    Deno.exit(1);
   }
 }
