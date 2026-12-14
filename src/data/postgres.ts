@@ -730,43 +730,26 @@ export default class Database {
    * @param serverId The Discord guild id.
    * @param userId The Discord user id.
    * @param score The positive score amount to add.
-   * @returns The created row or Sequelize update result.
+   * @returns The created or incremented score row.
    */
   async addScore(serverId: string, userId: string, score: number) {
-    const lang = await LanguageApi.getLanguage(serverId, this);
-    const current = await this.Score.findOne({
+    if (score <= 0) {
+      const lang = await LanguageApi.getLanguage(serverId, this);
+      throw lang.obj["mod_score_add_lower_than_1"];
+    }
+    const [current, created] = await this.Score.findOrCreate({
       where: {
         serverId,
         userId,
       },
+      defaults: {
+        score,
+      },
     });
-    if (current) {
-      if (score > 0) {
-        return await this.Score.update(
-          {
-            score: current.getDataValue("score") + score,
-          },
-          {
-            where: {
-              serverId,
-              userId,
-            },
-          },
-        );
-      } else {
-        throw lang.obj["mod_score_add_lower_than_1"];
-      }
-    } else {
-      if (score > 0) {
-        return this.Score.create({
-          serverId,
-          userId,
-          score,
-        });
-      } else {
-        throw lang.obj["mod_score_add_lower_than_1"];
-      }
-    }
+    if (created) return current;
+    // Increment in SQL instead of read-modify-write so concurrent updates
+    // cannot overwrite each other.
+    return await current.increment("score", { by: score });
   }
 
   /**

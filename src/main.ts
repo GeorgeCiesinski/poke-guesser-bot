@@ -173,7 +173,7 @@ async function handleInteraction(interaction: Interaction) {
       // button opens a modal and waits for the same user to submit it.
       const modal = new ModalBuilder()
         .setTitle(lang.obj["catch_this_pokemon"])
-        .setCustomId("catchModal")
+        .setCustomId(`catchModal-${interaction.id}`)
         .setComponents(
           new ActionRowBuilder<TextInputBuilder>().setComponents(
             new TextInputBuilder()
@@ -189,11 +189,14 @@ async function handleInteraction(interaction: Interaction) {
       const submitted = await interaction
         .awaitModalSubmit({
           filter: (i) =>
-            i.customId == "catchModal" && i.user.id == interaction.user.id,
+            i.customId == `catchModal-${interaction.id}` &&
+            i.user.id == interaction.user.id,
           time: 60000,
         })
         .catch((err) => {
-          console.error(err);
+          // Closing the modal without submitting it is normal and just ends
+          // in a collector timeout; only log unexpected failures.
+          if (err?.code !== "InteractionCollectorError") console.error(err);
         });
       if (submitted) {
         if (await Commands.catchModalSubmitted(interaction, submitted, db)) {

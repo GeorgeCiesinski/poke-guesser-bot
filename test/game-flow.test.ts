@@ -159,6 +159,37 @@ Deno.test("Catch.catchModalSubmitted rejects incorrect guesses without clearing"
   assertMatch(String(embed.title), /Incorrect|incorrect|guess/i);
 });
 
+Deno.test("Catch.catchModalSubmitted does not score when another guess already caught it", async () => {
+  const btnInteraction = createInteraction();
+  const modalInteraction = createInteraction();
+  Object.assign(modalInteraction, {
+    fields: { getTextInputValue: () => "Pikachu" },
+  });
+  let scored = false;
+  const db = createDb({
+    getEncounter: () =>
+      Promise.resolve([modelRow({ name: "pikachu", language: "en" })]),
+    // A concurrent correct guess already deleted the encounter rows.
+    clearEncounters: () => Promise.resolve(0),
+    addScore: () => {
+      scored = true;
+      return Promise.resolve();
+    },
+  });
+
+  const result = await Catch.catchModalSubmitted(
+    btnInteraction as never,
+    modalInteraction as never,
+    db as never,
+  );
+
+  assertEquals(result, false);
+  assertEquals(scored, false);
+  const payload = getLastCall(btnInteraction, "followUp")?.args[0];
+  const embed = embedJsonFromPayload(payload);
+  assertMatch(String(embed.title), /encounter|Pok.mon|No/i);
+});
+
 Deno.test("Catch.catchModalSubmitted handles missing encounters", async () => {
   const btnInteraction = createInteraction();
   const modalInteraction = createInteraction();

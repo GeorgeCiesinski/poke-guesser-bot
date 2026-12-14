@@ -15,8 +15,6 @@ import Lightning from "./lightning.ts";
 import Util from "./util.ts";
 
 export default class Catch {
-  private static guessEntered: boolean = false;
-
   /**
    * Processes a submitted catch guess for the encounter button that opened it.
    *
@@ -31,7 +29,6 @@ export default class Catch {
     db: Database,
   ) {
     await modalInteraction.deferUpdate(); // PokeBot is thinking
-    Catch.guessEntered = true;
     const guess = modalInteraction.fields.getTextInputValue("guess");
     console.log(`${modalInteraction.user.tag} guessed ${guess}`);
     if (
@@ -55,10 +52,26 @@ export default class Catch {
           encounter[i].getDataValue("name").toLowerCase() ===
             guess.toLowerCase()
         ) {
-          await db.clearEncounters(
+          // Clearing the encounter doubles as a lock: when two correct
+          // guesses arrive at the same time, only the request that actually
+          // deleted the rows wins the catch.
+          const cleared = await db.clearEncounters(
             modalInteraction.guild.id,
             btnInteraction.channelId,
           );
+          if (cleared === 0) {
+            await btnInteraction.followUp({
+              embeds: [
+                Util.returnEmbed(
+                  lang.obj["catch_no_encounter_title"],
+                  lang.obj["catch_no_encounter_description"],
+                  lang,
+                ).embed,
+              ],
+              flags: MessageFlags.Ephemeral,
+            });
+            return false;
+          }
           const artwork = await db.getArtwork(
             modalInteraction.guild.id,
             btnInteraction.channelId,
@@ -126,7 +139,6 @@ export default class Catch {
             modalInteraction.guild.id,
             btnInteraction.channelId,
           );
-          this.guessEntered = false; // Reset guessEntered
           await Lightning.checkLightning(modalInteraction, db);
           //break;
           return true;
@@ -155,7 +167,6 @@ export default class Catch {
         ],
         flags: MessageFlags.Ephemeral,
       });
-      this.guessEntered = false; // Reset guessEntered
     }
     return false;
   }
