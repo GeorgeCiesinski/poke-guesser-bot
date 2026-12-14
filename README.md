@@ -150,6 +150,19 @@ docker compose down
 
 New contributors are welcome! Please read [CONTRIBUTING.md](docs/contributing) before making your first contribution.
 
+## Running Tests
+
+```sh
+deno task test
+```
+
+The database integration tests are skipped unless `POSTGRES_HOST` (or `DATABASE_URL`) points at a PostgreSQL database they may write to. They use the same `POSTGRES_*` variables as the bot (see `example.env`); CI provides a database:
+
+```sh
+docker run -d --rm --name pokebot-test-db -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18-trixie
+POSTGRES_HOST=localhost POSTGRES_DB=postgres deno task test
+```
+
 # Code of Conduct
 
 All contributors and members of our community are expected to abide by our [CODE_OF_CONDUCT.md](docs/CODE_OF_CONDUCT.md).

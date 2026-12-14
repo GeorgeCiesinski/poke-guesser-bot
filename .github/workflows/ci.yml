@@ -70,6 +70,26 @@ jobs:
     name: Check Test Files
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Runs the database integration tests (test/postgres.integration.test.ts),
+    # which are skipped unless POSTGRES_HOST or DATABASE_URL is set.
+    services:
+      postgres:
+        image: postgres:18-trixie
+        env:
+          # Throwaway database for this job only; no password needed.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: pokebot
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: pokebot
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
