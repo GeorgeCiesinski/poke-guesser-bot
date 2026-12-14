@@ -195,5 +195,7 @@
   "username_mode_1": "Spitzname wenn existent -> Nutzername",
   "username_mode_2": "Anzeigename wenn existent -> Nutzername",
   "username_mode_3": "Anzeigename wenn existent -> Spitzname wenn existent -> Nutzername",
-  "username_mode_4": "Immer Nutzername"
+  "username_mode_4": "Immer Nutzername",
+  "unexpected_error_title": "Etwas ist schiefgelaufen",
+  "unexpected_error_description": "Beim Ausführen dieses Befehls ist ein unerwarteter Fehler aufgetreten. Bitte versuche es später erneut."
 }

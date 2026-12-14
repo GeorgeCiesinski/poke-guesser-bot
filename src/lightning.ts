@@ -142,7 +142,7 @@ export default class Lightning {
       );
       // Some random PokeAPI resources are forms without species names; retry
       // using the already-deferred interaction.
-      this.explore(interaction, db, true);
+      await this.explore(interaction, db, true);
       return;
     }
     for (const name of names) {
@@ -165,7 +165,7 @@ export default class Lightning {
       );
       // Encounters need an image for the guessing prompt, so retry when a
       // randomly selected resource lacks a front sprite.
-      this.explore(interaction, db, true);
+      await this.explore(interaction, db, true);
       return;
     }
     const officialArtUrl = sprites.other.official_artwork.front_default;
