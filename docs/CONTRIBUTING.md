@@ -9,7 +9,7 @@ Before contributing, please read and follow the [Code of Conduct](CODE_OF_CONDUC
 - Search existing [issues](https://github.com/GeorgeCiesinski/poke-guesser-bot/issues) and pull requests before opening new work.
 - For larger changes, open an issue first so the approach can be discussed.
 - Contributions must be your own work, and you must have the right to provide them under this project's license.
-- Do not commit secrets, tokens, `.env`, or `docker.env` files.
+- Do not commit secrets, tokens, or `.env` files.
 
 ## Branching Workflow
 
@@ -45,7 +45,7 @@ Run the bot locally with the below command:
 deno task dev
 ```
 
-**Note:** Running the bot locally does not create or spin up a Postgres database. You will need to set up your own database and add the configuration to `.env`.
+**Note:** Running the bot locally does not create or spin up a Postgres database. You will need to set up your own database and add the configuration to `.env`. Docker Compose reads the same `.env` but always uses its own database, so pointing `POSTGRES_HOST` at your local database does not affect it.
 
 ### Tests And Quality Checks
 

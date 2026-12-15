@@ -1,11 +1,18 @@
+# Reads its settings from .env, the same file `deno task start` and
+# src/setupCommands.ts use (see example.env).
 services:
   db:
     image: postgres:18-trixie
     container_name: poke-guesser-postgres
     restart: unless-stopped
+    # Only the database settings, interpolated from .env, so the Discord token
+    # and other bot settings stay out of this container.
     environment:
       PGDATA: /var/lib/postgresql/data
-    env_file: ./docker.env
+      POSTGRES_INITDB_ARGS: ${POSTGRES_INITDB_ARGS:-}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-pokebot}
     networks:
       - default
     volumes:
@@ -24,7 +31,12 @@ services:
       db:
         condition: service_healthy
     env_file:
-      - ./docker.env
+      - ./.env
+    # In Compose the bot always uses the db service above, whatever
+    # POSTGRES_HOST and POSTGRES_PORT in .env say for running it with Deno.
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
     networks:
       - default
 networks:

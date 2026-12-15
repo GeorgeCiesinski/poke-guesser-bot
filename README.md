@@ -116,14 +116,15 @@ The bot requires the following **Text Permissions**:
 
 ## Configure Environment Files
 
-Copy the example environment into the files used by Deno and Docker Compose:
+Copy the example environment into `.env`. Deno and Docker Compose both read it:
 
 ```sh
 cp example.env .env
-cp example.env docker.env
 ```
 
-Set `TOKEN` in both files to the Discord bot token from the previous step. For the recommended Docker setup, leave the default PostgreSQL values as-is.
+Set `TOKEN` to the Discord bot token from the previous step. For the recommended Docker setup, leave the default PostgreSQL values as-is: Docker Compose always connects the bot to its own database, whatever `POSTGRES_HOST` and `POSTGRES_PORT` say.
+
+**Upgrading from an older setup:** earlier versions used a separate `docker.env` for Docker Compose. Move any values you only set there into `.env`, then delete `docker.env`.
 
 Optionally, set `MY_DATA_LOG_CHANNEL_ID` to the id of a channel where the bot should post a line each time a user downloads or deletes their data with `/my-data`. Leave it empty to turn this off. If the bot cannot post there, it writes the line to its console instead.
 
