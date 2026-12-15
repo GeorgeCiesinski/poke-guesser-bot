@@ -123,6 +123,8 @@ cp example.env docker.env
 
 Set `TOKEN` in both files to the Discord bot token from the previous step. For the recommended Docker setup, leave the default PostgreSQL values as-is.
 
+Optionally, set `MY_DATA_LOG_CHANNEL_ID` to the id of a channel where the bot should post a line each time a user downloads or deletes their data with `/my-data`. Leave it empty to turn this off. If the bot cannot post there, it writes the line to its console instead.
+
 ## Register Slash Commands
 
 The bot uses global Discord slash commands, which need to be registered before the commands appear in Discord. Global commands can take a few minutes to show up after registration.

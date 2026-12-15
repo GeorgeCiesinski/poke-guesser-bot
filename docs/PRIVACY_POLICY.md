@@ -111,6 +111,8 @@ Every user can access and delete their own data directly in Discord, in any serv
 
 Both commands cover every server that uses the same Bot instance. Backups kept by the operator are outside their reach.
 
+The operator can choose to have the Bot post a short note in one of their Discord channels each time someone uses these commands, such as "@user deleted their data". The note names you and the action, and none of the data itself.
+
 Beyond that, what you can do depends on who operates the Bot:
 
 - **Players:** Contact your Discord server administrators if you want information about scores or settings in that server, or if you want moderator actions reviewed.

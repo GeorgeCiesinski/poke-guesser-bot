@@ -8,7 +8,11 @@ import type {
   ChatInputCommandInteraction,
 } from "discord.js";
 import type Database from "../src/data/postgres.ts";
-import MyData, { DELETE_CANCEL_ID, DELETE_CONFIRM_ID } from "../src/myData.ts";
+import MyData, {
+  DELETE_CANCEL_ID,
+  DELETE_CONFIRM_ID,
+  LOG_CHANNEL_ENV,
+} from "../src/myData.ts";
 import {
   createDb,
   createInteraction,
@@ -253,3 +257,191 @@ Deno.test("MyData delete keeps the data when nobody confirms", async () => {
     enLanguage.obj.my_data_delete_timeout_title,
   );
 });
+
+const LOG_CHANNEL_ID = "log-channel-1";
+
+/**
+ * Runs `fn` with {@link LOG_CHANNEL_ENV} set to `channelId` (or unset when
+ * null), and restores the previous value afterwards.
+ */
+async function withLogChannelEnv(
+  channelId: string | null,
+  fn: () => Promise<void>,
+) {
+  const previous = Deno.env.get(LOG_CHANNEL_ENV);
+  if (channelId == null) Deno.env.delete(LOG_CHANNEL_ENV);
+  else Deno.env.set(LOG_CHANNEL_ENV, channelId);
+  try {
+    await fn();
+  } finally {
+    if (previous == null) Deno.env.delete(LOG_CHANNEL_ENV);
+    else Deno.env.set(LOG_CHANNEL_ENV, previous);
+  }
+}
+
+/**
+ * Gives `interaction` a fake client whose channel `LOG_CHANNEL_ID` records
+ * what is sent to it. `channel: null` makes the fetch fail; `sendable: false`
+ * returns a channel the bot cannot post in.
+ */
+function attachLogChannel(
+  interaction: object,
+  options: { channel?: null; sendable?: boolean } = {},
+) {
+  const sent: { content: string; allowedMentions: unknown }[] = [];
+  const fetched: string[] = [];
+  Object.assign(interaction, {
+    client: {
+      channels: {
+        fetch: (id: string) => {
+          fetched.push(id);
+          if (options.channel === null) {
+            return Promise.reject(new Error("Unknown Channel"));
+          }
+          return Promise.resolve({
+            isSendable: () => options.sendable ?? true,
+            send: (payload: { content: string; allowedMentions: unknown }) => {
+              sent.push(payload);
+              return Promise.resolve();
+            },
+          });
+        },
+      },
+    },
+  });
+  return { sent, fetched };
+}
+
+/** Replaces console.error while `fn` runs and returns what was logged. */
+async function captureConsoleError(fn: () => Promise<void>) {
+  const logged: unknown[][] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => logged.push(args);
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+  return logged;
+}
+
+Deno.test("MyData download is logged to the log channel", async () => {
+  const interaction = createInteraction({
+    commandName: "my-data",
+    subcommand: "download",
+    user: USER,
+  });
+  const { sent, fetched } = attachLogChannel(interaction);
+  const db = createDb({ getUserData: () => Promise.resolve(STORED) });
+
+  await withLogChannelEnv(LOG_CHANNEL_ID, async () => {
+    await MyData.myData(asChatInput(interaction), asDb(db));
+  });
+
+  assertEquals(fetched, [LOG_CHANNEL_ID]);
+  assertEquals(sent, [{
+    content: `<@${USER.id}> (${USER.tag}) downloaded their data`,
+    allowedMentions: { parse: [] },
+  }]);
+});
+
+Deno.test("MyData delete is logged only once the data is deleted", async () => {
+  for (const buttonId of [DELETE_CONFIRM_ID, DELETE_CANCEL_ID, null]) {
+    const { interaction } = createDeleteInteraction(buttonId);
+    const { sent } = attachLogChannel(interaction);
+    const db = createDb({
+      getUserData: () => Promise.resolve(STORED),
+      deleteUserData: () => Promise.resolve({ scores: 2, modEntries: 1 }),
+    });
+
+    await withLogChannelEnv(LOG_CHANNEL_ID, async () => {
+      await MyData.myData(asChatInput(interaction), asDb(db));
+    });
+
+    assertEquals(
+      sent.map((m) => m.content),
+      buttonId === DELETE_CONFIRM_ID
+        ? [`<@${USER.id}> (${USER.tag}) deleted their data`]
+        : [],
+    );
+  }
+});
+
+Deno.test("MyData logs nothing when no data is stored", async () => {
+  const interaction = createInteraction({
+    commandName: "my-data",
+    subcommand: "download",
+    user: USER,
+  });
+  const { fetched } = attachLogChannel(interaction);
+  const db = createDb({
+    getUserData: () => Promise.resolve({ scores: [], modEntries: [] }),
+  });
+
+  await withLogChannelEnv(LOG_CHANNEL_ID, async () => {
+    await MyData.myData(asChatInput(interaction), asDb(db));
+  });
+
+  assertEquals(fetched, []);
+});
+
+for (const value of [null, "", "  "]) {
+  Deno.test(
+    `MyData does not log when ${LOG_CHANNEL_ENV} is ${JSON.stringify(value)}`,
+    async () => {
+      const interaction = createInteraction({
+        commandName: "my-data",
+        subcommand: "download",
+        user: USER,
+      });
+      const { fetched } = attachLogChannel(interaction);
+      const db = createDb({ getUserData: () => Promise.resolve(STORED) });
+
+      const logged = await captureConsoleError(() =>
+        withLogChannelEnv(value, async () => {
+          await MyData.myData(asChatInput(interaction), asDb(db));
+        })
+      );
+
+      assertEquals(fetched, []);
+      assertEquals(logged, []);
+    },
+  );
+}
+
+for (
+  const [name, options] of [
+    ["cannot be fetched", { channel: null }],
+    ["is not sendable", { sendable: false }],
+  ] as const
+) {
+  Deno.test(
+    `MyData still answers and writes to the console when the log channel ${name}`,
+    async () => {
+      const interaction = createInteraction({
+        commandName: "my-data",
+        subcommand: "download",
+        user: USER,
+      });
+      const { sent } = attachLogChannel(interaction, options);
+      const db = createDb({ getUserData: () => Promise.resolve(STORED) });
+
+      const logged = await captureConsoleError(() =>
+        withLogChannelEnv(LOG_CHANNEL_ID, async () => {
+          await MyData.myData(asChatInput(interaction), asDb(db));
+        })
+      );
+
+      assertEquals(sent, []);
+      assertEquals(
+        embedJsonFromPayload(getLastCall(interaction, "editReply")?.args[0])
+          .title,
+        enLanguage.obj.my_data_download_title,
+      );
+      assertEquals(logged.length, 1);
+      const message = String(logged[0][0]);
+      assert(message.includes(LOG_CHANNEL_ID));
+      assert(message.includes("downloaded their data"));
+    },
+  );
+}

@@ -36,6 +36,12 @@ export const DELETE_CONFIRM_TIMEOUT_MS = 60_000;
 /** Embed color for the destructive delete confirmation. */
 const WARNING_COLOR = 0xed4245;
 
+/**
+ * Environment variable with the id of an optional channel where downloads and
+ * deletions are logged. Unset or empty turns logging off.
+ */
+export const LOG_CHANNEL_ENV = "MY_DATA_LOG_CHANNEL_ID";
+
 export default class MyData {
   /**
    * Handles `/my-data download` and `/my-data delete`.
@@ -108,6 +114,7 @@ export default class MyData {
       lang,
     ).embed;
     await interaction.editReply({ embeds: [embed], files: [file] });
+    await MyData.log(interaction, "downloaded");
   }
 
   /**
@@ -203,6 +210,35 @@ export default class MyData {
       ],
       components: [],
     });
+    await MyData.log(interaction, "deleted");
+  }
+
+  /**
+   * Posts "<user> downloaded/deleted their data" to the channel named by
+   * {@link LOG_CHANNEL_ENV}, if it is set. A failure is only written to the
+   * console, so it never affects the user's request.
+   */
+  private static async log(
+    interaction: ChatInputCommandInteraction,
+    action: "downloaded" | "deleted",
+  ) {
+    const channelId = Deno.env.get(LOG_CHANNEL_ENV)?.trim();
+    if (!channelId) return;
+    const { user } = interaction;
+    const content = `<@${user.id}> (${user.tag}) ${action} their data`;
+    try {
+      const channel = await interaction.client.channels.fetch(channelId);
+      if (!channel?.isSendable()) {
+        throw new Error("channel not found or the bot cannot send there");
+      }
+      // Show the mention without pinging the user.
+      await channel.send({ content, allowedMentions: { parse: [] } });
+    } catch (err) {
+      console.error(
+        `Could not log to ${LOG_CHANNEL_ENV} channel ${channelId}: ${content}`,
+        err,
+      );
+    }
   }
 
   /** Fills the `{scores}` and `{mods}` placeholders of a localized string. */
