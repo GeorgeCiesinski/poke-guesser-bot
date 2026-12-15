@@ -2,7 +2,7 @@
  * Exposes the bot's command registry and forwards command handlers from their
  * individual modules through one importable facade.
  */
-import { InteractionContextType } from "discord.js";
+import { ApplicationIntegrationType, InteractionContextType } from "discord.js";
 import Help from "./help.ts";
 import Settings from "./settings.ts";
 import Leaderboard from "./leaderboard.ts";
@@ -23,6 +23,10 @@ export default class Commands {
    * in DMs only leads to commands that never answer. `/my-data` is the
    * exception, because users must reach their data from a DM too.
    *
+   * Every command is a guild install, which is also what Discord assumes
+   * when this is unset. Setting it keeps the registry equal to what Discord
+   * stores, so the startup sync can tell that nothing changed.
+   *
    * @returns The command builders submitted to Discord during registration.
    */
   static getRegisterArray() {
@@ -41,6 +45,7 @@ export default class Commands {
       if (!command.contexts?.length) {
         command.setContexts(InteractionContextType.Guild);
       }
+      command.setIntegrationTypes(ApplicationIntegrationType.GuildInstall);
     }
     return commands;
   }

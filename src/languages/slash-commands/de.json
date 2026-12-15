@@ -114,7 +114,7 @@
   "settings_username_name": "nutzername",
   "settings_username_description": "Das Format für Nutzernamen außerhalb von @Erwähnungen verwalten",
   "settings_username_set_name": "setzen",
-  "settings_username_set_description": "Das Format für Nutzernamen außerhalb von @Erwähnungen setzen ",
+  "settings_username_set_description": "Das Format für Nutzernamen außerhalb von @Erwähnungen setzen",
   "settings_username_set_mode_name": "modus",
   "settings_username_set_mode_description": "Das Format, in dem Nutzernamen außerhalb von @Erwähnungen angezeigt werden sollen",
   "settings_username_unset_name": "zuruecksetzen",
