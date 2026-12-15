@@ -9,6 +9,7 @@ import {
   ButtonStyle,
   ChatInputCommandInteraction,
   EmbedBuilder,
+  GuildMember,
   ModalSubmitInteraction,
   SlashCommandBuilder,
 } from "discord.js";
@@ -25,32 +26,63 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
 
 export default class Lightning {
   /**
-   * Starts a lightning round and immediately posts its first encounter.
+   * Starts a lightning round and immediately posts its first encounter when the
+   * invoker is a configured moderator.
    *
    * @param interaction The Discord slash-command interaction.
-   * @param db The database used to persist remaining lightning loops.
+   * @param db The database used to verify mods and persist remaining loops.
    * @param preventDefer Set true when the interaction was already deferred.
-   * @returns A promise that resolves after the first encounter is posted.
+   * @returns A promise that resolves after the first encounter is posted or denied.
    */
   static async lightning(
     interaction: ChatInputCommandInteraction,
     db: Database,
     preventDefer: boolean = false,
   ) {
-    const loops = interaction.options.getInteger("loops")!;
+    if (!preventDefer) await interaction.deferReply(); // PokeBot is thinking
+    const lang = await Language.getLanguage(interaction.guildId!, db);
+
+    // Check before persisting loop state: otherwise a denied request would leave
+    // loops behind that chain encounters after the next mod-started catch.
+    if (
+      !(await Util.isModerator(
+        interaction.member as GuildMember | null,
+        db,
+      ))
+    ) {
+      await Util.editReply(
+        interaction,
+        lang.obj["lightning_no_mod_title"],
+        lang.obj["lightning_no_mod_description"],
+        lang,
+      );
+      return;
+    }
+
+    // Discord enforces the option's min value, but don't rely on it: a count
+    // below 1 would store a negative (truthy) remaining count and chain anyway.
+    const loops = interaction.options.getInteger("loops");
+    if (loops === null || !Number.isInteger(loops) || loops < 1) {
+      await Util.editReply(
+        interaction,
+        lang.obj["lightning_invalid_loops_title"],
+        lang.obj["lightning_invalid_loops_description"],
+        lang,
+      );
+      return;
+    }
     const remainingLoops = loops - 1;
 
     console.log(
       `Lightning round started: guild=${interaction.guildId}, channel=${interaction.channelId}, loops=${loops}, remainingLoops=${remainingLoops}`,
     );
 
-    // TODO: I should check permissions / isMod here, but I cannot be arsed currently.
     await db.setLightningLoops(
       interaction.guildId!,
       interaction.channelId!,
       remainingLoops,
     );
-    await Explore.explore(interaction, db, preventDefer);
+    await Explore.explore(interaction, db, true);
   }
 
   /**
@@ -246,6 +278,7 @@ export default class Lightning {
               .setDescriptionLocalizations({
                 de: deLocalizations.lightning_start_loops_description,
               })
+              .setMinValue(1)
               .setRequired(true)
           )
       );

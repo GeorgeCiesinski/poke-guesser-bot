@@ -31,6 +31,7 @@ type CommandOptionJson = {
   name: string;
   description?: string;
   required?: boolean;
+  min_value?: number;
   name_localizations?: Record<string, string>;
   description_localizations?: Record<string, string>;
   choices?: { name: string; value: string | number }[];
@@ -143,12 +144,13 @@ Deno.test("Delay command uses German seconds description localization", () => {
   );
 });
 
-Deno.test("Lightning command registers required loop count", () => {
+Deno.test("Lightning command registers required positive loop count", () => {
   const lightning = commandByName(registryJson(), "lightning");
   const start = optionByName(lightning, "start");
   const loops = optionByName(start, "loops");
 
   assertEquals(loops.required, true);
+  assertEquals(loops.min_value, 1);
   assertEquals(
     start.name_localizations?.de,
     deLocalizations.lightning_start_name,

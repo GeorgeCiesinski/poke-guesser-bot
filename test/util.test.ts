@@ -357,3 +357,20 @@ Deno.test("Util.editReply sends themed embeds", async () => {
   assertEquals(embed.title, "Utility Title");
   assertEquals(embed.description, "Utility body");
 });
+
+Deno.test("Util.isModerator accepts direct members and member roles", async () => {
+  const modRole = { id: "role-mod" };
+  const otherRole = { id: "role-other" };
+  const direct = createFakeGuildMember({ id: "direct-mod" });
+  const viaRole = createFakeGuildMember({ roles: [otherRole, modRole] });
+  const plain = createFakeGuildMember({ roles: [otherRole] });
+  const db = {
+    isMod: (mentionable: unknown) =>
+      Promise.resolve(mentionable === direct || mentionable === modRole),
+  };
+
+  assertEquals(await Util.isModerator(direct as never, db as never), true);
+  assertEquals(await Util.isModerator(viaRole as never, db as never), true);
+  assertEquals(await Util.isModerator(plain as never, db as never), false);
+  assertEquals(await Util.isModerator(null, db as never), false);
+});

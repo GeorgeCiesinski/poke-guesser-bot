@@ -15,6 +15,7 @@ import {
   Role,
   User,
 } from "discord.js";
+import type Database from "./data/postgres.ts";
 
 type FetchSpriteType = {
   back_default: string;
@@ -140,6 +141,26 @@ export default class Util {
       member.id == member.guild.ownerId ||
       member.permissions.has(PermissionsBitField.Flags.Administrator)
     );
+  }
+
+  /**
+   * Checks whether an interaction's member is a bot moderator, either directly
+   * or through any of their roles.
+   *
+   * @param member The invoking guild member, if any.
+   * @param db The database holding the moderator allowlist.
+   * @returns True when the member or one of their roles is a moderator.
+   */
+  static async isModerator(
+    member: GuildMember | null,
+    db: Pick<Database, "isMod">,
+  ): Promise<boolean> {
+    if (await db.isMod(member)) return true;
+    if (!member) return false;
+    for (const [, role] of member.roles.cache) {
+      if (await db.isMod(role)) return true;
+    }
+    return false;
   }
 
   /**
