@@ -9,7 +9,12 @@
  * CI provides a PostgreSQL service container for them.
  */
 import { assertEquals, assertRejects } from "@std/assert";
-import type { GuildChannel, GuildMember, Role } from "discord.js";
+import {
+  type GuildChannel,
+  type GuildMember,
+  GuildMember as GuildMemberClass,
+  type Role,
+} from "discord.js";
 import Database from "../src/data/postgres.ts";
 
 const hasDatabase = Boolean(
@@ -150,6 +155,50 @@ Deno.test({
         await assertRejects(() => db.removeChannel(allowed));
         await db.addChannel(allowed);
         assertEquals(await db.resetChannels(guild), 1);
+      });
+
+      await t.step("user data: export and delete across guilds", async () => {
+        // A second guild checks that both span every guild, and a role with
+        // the user's id checks that only direct user mod entries count.
+        const user = `it-user-${crypto.randomUUID()}`;
+        const otherGuild = `${guild}-other`;
+        const member = {
+          id: user,
+          guild: { id: guild },
+        } as unknown as GuildMember;
+        Object.setPrototypeOf(member, GuildMemberClass.prototype);
+        try {
+          await db.setScore(guild, user, 7);
+          await db.setScore(otherGuild, user, 3);
+          await db.setScore(guild, "someone-else", 1);
+          await db.addMod(member);
+          await db.addMod(mentionable(otherGuild, user));
+
+          assertEquals(await db.getUserData(user), {
+            scores: [
+              { serverId: guild, score: 7 },
+              // otherGuild extends guild, so it sorts after it.
+              { serverId: otherGuild, score: 3 },
+            ],
+            modEntries: [{ serverId: guild }],
+          });
+
+          assertEquals(await db.deleteUserData(user), {
+            scores: 2,
+            modEntries: 1,
+          });
+          assertEquals(await db.getUserData(user), {
+            scores: [],
+            modEntries: [],
+          });
+          assertEquals((await db.getScore(guild, "someone-else"))?.score, 1);
+          // The role entry is not personal data and stays.
+          assertEquals(await db.isMod(mentionable(otherGuild, user)), true);
+        } finally {
+          await db.deleteUserData(user);
+          await db.unsetScore(guild, "someone-else").catch(() => {});
+          await db.resetMods(otherGuild);
+        }
       });
 
       await t.step("language: default, set, change, unset", async () => {

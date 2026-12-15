@@ -96,7 +96,9 @@ export default class Help {
         title = lang.obj["help_player_title"];
         description = `\`/catch <pokemon>\` - ${lang.obj["help_catch"]}\n` +
           `\`/leaderboard\` - ${lang.obj["help_leaderboard"]}\n` +
-          `\`/score show [<user>]\` - ${lang.obj["help_score_show"]}\n`;
+          `\`/score show [<user>]\` - ${lang.obj["help_score_show"]}\n` +
+          `\`/my-data download\` - ${lang.obj["help_my_data_download"]}\n` +
+          `\`/my-data delete\` - ${lang.obj["help_my_data_delete"]}\n`;
         break;
       default:
         await Util.editReply(

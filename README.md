@@ -47,6 +47,15 @@ Players can use `/score show` to see a user's score and `/leaderboard` to show t
 
 Mods can adjust scores with `/mod score`.
 
+### Your Data
+
+Every user can download or delete the data the bot stores about them, as required by the GDPR:
+
+- `/my-data download` replies with a JSON file of the user's scores and the servers where they were made a mod directly.
+- `/my-data delete` deletes that data after the user confirms. A user made a mod directly loses that mod access.
+
+Both commands cover every server the bot instance is in. Only the user sees the replies, and the commands also work in a direct message to the bot and in channels outside the configured channel list.
+
 # Features
 
 ## Bot Roles & Commands
@@ -67,6 +76,7 @@ It also registers the following global slash commands:
 - `/lightning`
 - `/reveal`
 - `/mod`
+- `/my-data`
 
 Learn more about available roles and commands by reading the [wiki](https://github.com/GeorgeCiesinski/poke-guesser-bot/wiki).
 
@@ -112,6 +122,8 @@ cp example.env docker.env
 ```
 
 Set `TOKEN` in both files to the Discord bot token from the previous step. For the recommended Docker setup, leave the default PostgreSQL values as-is.
+
+Optionally, set `MY_DATA_LOG_CHANNEL_ID` to the id of a channel where the bot should post a line each time a user downloads or deletes their data with `/my-data`. Leave it empty to turn this off. If the bot cannot post there, it writes the line to its console instead.
 
 ## Register Slash Commands
 

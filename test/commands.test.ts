@@ -14,6 +14,7 @@ const EXPECTED_COMMANDS = [
   "leaderboard",
   "lightning",
   "mod",
+  "my-data",
   "reveal",
   "score",
   "settings",
@@ -21,6 +22,7 @@ const EXPECTED_COMMANDS = [
 
 type CommandJson = {
   name: string;
+  contexts?: number[];
   name_localizations?: Record<string, string>;
   options?: CommandOptionJson[];
 };
@@ -151,4 +153,17 @@ Deno.test("Lightning command registers required loop count", () => {
     start.name_localizations?.de,
     deLocalizations.lightning_start_name,
   );
+});
+
+Deno.test("My-data command registers download and delete, also for DMs", () => {
+  const myData = commandByName(registryJson(), "my-data");
+
+  assert(optionByName(myData, "download"));
+  const remove = optionByName(myData, "delete");
+  assertEquals(
+    remove.name_localizations?.de,
+    deLocalizations.my_data_delete_name,
+  );
+  // 0 = guild, 1 = bot DM
+  assertEquals(myData.contexts?.sort(), [0, 1]);
 });
