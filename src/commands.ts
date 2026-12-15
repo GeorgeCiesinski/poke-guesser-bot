@@ -2,6 +2,7 @@
  * Exposes the bot's command registry and forwards command handlers from their
  * individual modules through one importable facade.
  */
+import { InteractionContextType } from "discord.js";
 import Help from "./help.ts";
 import Settings from "./settings.ts";
 import Leaderboard from "./leaderboard.ts";
@@ -17,10 +18,15 @@ export default class Commands {
   /**
    * Builds the slash-command registration payload for every command module.
    *
+   * Commands are limited to servers unless they set their own contexts:
+   * handleInteraction ignores interactions without a guild, so offering them
+   * in DMs only leads to commands that never answer. `/my-data` is the
+   * exception, because users must reach their data from a DM too.
+   *
    * @returns The command builders submitted to Discord during registration.
    */
   static getRegisterArray() {
-    return [
+    const commands = [
       Help.getRegisterObject(),
       Settings.getRegisterObject(),
       Leaderboard.getRegisterObject(),
@@ -31,6 +37,12 @@ export default class Commands {
       Mod.getRegisterObject(),
       MyData.getRegisterObject(),
     ];
+    for (const command of commands) {
+      if (!command.contexts?.length) {
+        command.setContexts(InteractionContextType.Guild);
+      }
+    }
+    return commands;
   }
 
   /** Handles the `/help` command. */

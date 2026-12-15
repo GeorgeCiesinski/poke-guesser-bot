@@ -66,6 +66,8 @@ The bot has three practical access levels:
 - **Mod:** users or roles added with `/settings mods add`. Mods can start, reveal, and manage game rounds.
 - **Player:** everyone who can use the configured bot channels. Players can catch Pokemon and view scores.
 
+The commands can only be used in servers, not in DMs, except `/my-data`, which also works in a DM to the bot so users can reach their data after leaving a server. `/settings` is hidden from members without Administrator permission. Server admins can change who sees each command under **Server Settings > Integrations**, but the bot still checks the roles above when a command runs. Discord does not let bots set per-role or per-channel command permissions themselves, so the bot mods and allowed channels from `/settings` are not mirrored there.
+
 It also registers the following global slash commands:
 
 - `/help`
