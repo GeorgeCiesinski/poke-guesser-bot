@@ -21,6 +21,7 @@ export default class Database {
     language: string | null = null;
   };
   private Artwork = class extends Model {};
+  private EncounterMessage = class extends Model {};
   private LastExplore = class extends Model {};
   private Lightning = class extends Model {};
   private Delay = class extends Model {};
@@ -199,6 +200,28 @@ export default class Database {
       {
         sequelize: this.db,
         modelName: "artwork",
+        timestamps: false,
+      },
+    );
+    this.EncounterMessage.init(
+      {
+        serverId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        channelId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        // The message with the catch button of the current encounter.
+        messageId: {
+          type: DataTypes.STRING,
+          allowNull: false,
+        },
+      },
+      {
+        sequelize: this.db,
+        modelName: "encountermessage",
         timestamps: false,
       },
     );
@@ -999,6 +1022,48 @@ export default class Database {
     } else {
       return null;
     }
+  }
+
+  /**
+   * Gets the message that shows the current encounter of a channel.
+   *
+   * @param serverId The Discord guild id.
+   * @param channelId The Discord channel id.
+   * @returns The Discord message id, or null when none is stored.
+   */
+  async getEncounterMessage(
+    serverId: string,
+    channelId: string,
+  ): Promise<string | null> {
+    const row = await this.EncounterMessage.findOne({
+      where: { serverId, channelId },
+    });
+    return row?.getDataValue("messageId") ?? null;
+  }
+
+  /**
+   * Stores the message that shows the current encounter of a channel.
+   *
+   * @param serverId The Discord guild id.
+   * @param channelId The Discord channel id.
+   * @param messageId The Discord message id.
+   */
+  async setEncounterMessage(
+    serverId: string,
+    channelId: string,
+    messageId: string,
+  ) {
+    await this.EncounterMessage.upsert({ serverId, channelId, messageId });
+  }
+
+  /**
+   * Forgets the message of a channel's encounter, because it is over.
+   *
+   * @param serverId The Discord guild id.
+   * @param channelId The Discord channel id.
+   */
+  async unsetEncounterMessage(serverId: string, channelId: string) {
+    await this.EncounterMessage.destroy({ where: { serverId, channelId } });
   }
 
   /**

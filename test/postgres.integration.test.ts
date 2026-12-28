@@ -122,6 +122,18 @@ Deno.test({
         assertEquals(await db.artworkExists(guild, "chan"), false);
       });
 
+      await t.step("encounter message set, replace, unset", async () => {
+        assertEquals(await db.getEncounterMessage(guild, "chan"), null);
+        await db.setEncounterMessage(guild, "chan", "1");
+        await db.setEncounterMessage(guild, "chan", "2");
+        await db.setEncounterMessage(guild, "other", "3");
+        assertEquals(await db.getEncounterMessage(guild, "chan"), "2");
+        await db.unsetEncounterMessage(guild, "chan");
+        assertEquals(await db.getEncounterMessage(guild, "chan"), null);
+        assertEquals(await db.getEncounterMessage(guild, "other"), "3");
+        await db.unsetEncounterMessage(guild, "other");
+      });
+
       await t.step("last explore stores millisecond timestamps", async () => {
         const now = Date.now();
         await db.setLastExplore(guild, "chan", now);

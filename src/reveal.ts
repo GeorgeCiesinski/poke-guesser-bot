@@ -6,7 +6,9 @@ import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import Database from "./data/postgres.ts";
 import Lightning from "./lightning.ts";
 import Language from "./language.ts";
-import { CardColor } from "./card.ts";
+import { CardColor, cardMessage, createCard } from "./card.ts";
+import { endEncounterCard } from "./encounter.ts";
+import { pokemonFile, pokemonImage } from "./encounterCard.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -32,7 +34,12 @@ export default class Reveal {
       interaction.guildId!,
       interaction.channelId,
     );
-    if (encounter.length > 0) {
+    // Clearing first makes sure that a guess at the same moment can't win a
+    // Pokemon that is already revealed.
+    if (
+      encounter.length > 0 &&
+      await db.clearEncounters(interaction.guildId!, interaction.channelId) > 0
+    ) {
       // The encounter also contains the Pokemon's id as an accepted guess.
       const names = encounter
         .filter((row) => row.getDataValue("language") !== "id")
@@ -50,18 +57,29 @@ export default class Reveal {
       console.log(
         `Mod requested reveal: ${englishName} (${otherNames.join(", ")})`,
       );
-      await Util.editReply(
-        interaction,
-        lang.obj["reveal_pokemon_escaped_title"],
-        lang.obj["reveal_pokemon_escaped_description"]
+      const artwork = await db.getArtwork(
+        interaction.guildId!,
+        interaction.channelId,
+      );
+      await db.unsetArtwork(interaction.guildId!, interaction.channelId);
+      await endEncounterCard(interaction, db, lang);
+      const card = createCard(lang, {
+        title: lang.obj["reveal_pokemon_escaped_title"],
+        description: lang.obj["reveal_pokemon_escaped_description"]
           .replace("<englishPokemon>", englishName)
           .replace(
             " (<inBrackets>)",
             otherNames.length > 0 ? ` (${otherNames.join(", ")})` : "",
           ),
-        lang,
-      );
-      await db.clearEncounters(interaction.guildId!, interaction.channelId);
+        extend: (container) =>
+          artwork
+            ? container.addMediaGalleryComponents(pokemonImage())
+            : container,
+      });
+      await interaction.editReply({
+        ...cardMessage(card),
+        files: artwork ? [pokemonFile(artwork)] : [],
+      });
       await Lightning.checkLightning(interaction, db);
     } else {
       await Util.editReply(

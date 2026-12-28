@@ -7,7 +7,7 @@ import {
   ModalSubmitInteraction,
 } from "discord.js";
 import type Database from "./data/postgres.ts";
-import { encounterMessage } from "./encounterCard.ts";
+import { encounterMessage, escapedCard } from "./encounterCard.ts";
 import Util from "./util.ts";
 
 type Lang = { obj: { [key: string]: string } };
@@ -63,6 +63,43 @@ export async function loadPokemon(): Promise<Pokemon> {
 }
 
 /**
+ * Ends the card of a channel's encounter that nobody caught, so that its
+ * button can't be used for a later one.
+ */
+export async function endEncounterCard(
+  interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+  db: Database,
+  lang: Lang,
+) {
+  const guildId = interaction.guildId!;
+  const channelId = interaction.channelId!;
+  const messageId = await db.getEncounterMessage(guildId, channelId);
+  if (!messageId) return;
+  await db.unsetEncounterMessage(guildId, channelId);
+  try {
+    await interaction.channel?.messages.edit(messageId, escapedCard(lang));
+  } catch (err) {
+    // For example deleted by a mod. That must not stop the next encounter.
+    console.warn(`Could not end encounter message ${messageId}:`, err);
+  }
+}
+
+/**
+ * Tells whether an encounter message is outdated because the channel has a
+ * newer encounter. Encounters from before the bot stored messages count as
+ * current.
+ */
+export async function isOldEncounterCard(
+  message: { id: string },
+  guildId: string,
+  channelId: string,
+  db: Pick<Database, "getEncounterMessage">,
+): Promise<boolean> {
+  const current = await db.getEncounterMessage(guildId, channelId);
+  return current !== null && current !== message.id;
+}
+
+/**
  * Replaces the encounter of a channel with a new one and posts its card.
  *
  * @param interaction The interaction whose channel gets the encounter.
@@ -83,6 +120,7 @@ export async function startEncounter(
   const pokemon = await loadPokemon();
   await db.clearEncounters(guildId, channelId);
   await db.unsetArtwork(guildId, channelId);
+  await endEncounterCard(interaction, db, lang);
   // The numeric PokeAPI id is an accepted guess, like every localized name.
   await db.addEncounter(guildId, channelId, pokemon.id, "id");
   for (const { name, languageName } of pokemon.names) {
@@ -92,6 +130,7 @@ export async function startEncounter(
     await db.addEncounter(guildId, channelId, name, languageName);
   }
   await db.setArtwork(guildId, channelId, pokemon.artworkUrl);
-  await post(encounterMessage(lang, pokemon.spriteUrl));
+  const message = await post(encounterMessage(lang, pokemon.spriteUrl));
+  await db.setEncounterMessage(guildId, channelId, message.id);
   await db.setLastExplore(guildId, channelId, Date.now());
 }
