@@ -27,6 +27,11 @@ const asChatInput = (interaction: ReturnType<typeof createInteraction>) =>
   interaction as unknown as ChatInputCommandInteraction;
 const asDb = (db: ReturnType<typeof createDb>) => db as unknown as Database;
 
+const buttonIds = (payload: unknown) =>
+  componentsFromPayload(payload)
+    .filter((c) => c.type === ComponentType.Button)
+    .map((c) => c.custom_id);
+
 const USER = { id: "123456789012345678", tag: "player#0" };
 
 const STORED = {
@@ -102,6 +107,12 @@ Deno.test("MyData download attaches the user's data as JSON", async () => {
     new TextDecoder().decode(payload.files[0].attachment as Uint8Array),
   );
   assertEquals(exported.userId, USER.id);
+  // The file is only visible if a component refers to it.
+  assertEquals(
+    componentsFromPayload(payload).find((c) => c.type === ComponentType.File)
+      ?.file,
+    { url: `attachment://my-data-${USER.id}.json` },
+  );
   assertEquals(exported.scores, STORED.scores);
   assertEquals(exported.moderatorEntries, STORED.modEntries);
   assert(!Number.isNaN(Date.parse(exported.exportedAt)));
@@ -177,11 +188,7 @@ for (const subcommand of ["download", "delete"]) {
       enLanguage.obj.my_data_nothing_stored_title,
     );
     assertEquals(payload.files, undefined);
-    assert(
-      !componentsFromPayload(payload).some((c) =>
-        c.type === ComponentType.Button
-      ),
-    );
+    assertEquals(buttonIds(payload), []);
     assertEquals(deleted, false);
   });
 }
@@ -200,20 +207,20 @@ Deno.test("MyData delete deletes only after confirmation", async () => {
   await MyData.myData(asChatInput(interaction), asDb(db));
 
   const prompt = getLastCall(interaction, "editReply")?.args[0] as {
-    components: { toJSON(): { components: { custom_id: string }[] } }[];
+    components: unknown[];
   };
   assertEquals(
     embedJsonFromPayload(prompt).title,
     enLanguage.obj.my_data_delete_confirm_title,
   );
   assertEquals(
-    prompt.components[0].toJSON().components.map((c) => c.custom_id),
+    buttonIds(prompt),
     [DELETE_CONFIRM_ID, DELETE_CANCEL_ID],
   );
   assertEquals(deletedFor, [USER.id]);
   assertEquals(updates.length, 1);
   const done = updates[0] as { components: unknown[] };
-  assertEquals(done.components, []);
+  assertEquals(buttonIds(done), []);
   const embed = embedJsonFromPayload(done);
   assertEquals(embed.title, enLanguage.obj.my_data_delete_success_title);
   assert(String(embed.description).includes("**Scores:** 2"));
@@ -257,7 +264,7 @@ Deno.test("MyData delete keeps the data when nobody confirms", async () => {
   const last = getLastCall(interaction, "editReply")?.args[0] as {
     components: unknown[];
   };
-  assertEquals(last.components, []);
+  assertEquals(buttonIds(last), []);
   assertEquals(
     embedJsonFromPayload(last).title,
     enLanguage.obj.my_data_delete_timeout_title,
