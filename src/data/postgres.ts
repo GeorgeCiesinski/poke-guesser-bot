@@ -827,6 +827,16 @@ export default class Database {
   }
 
   /**
+   * Deletes every score of a guild.
+   *
+   * @param serverId The Discord guild id.
+   * @returns The number of removed rows.
+   */
+  async resetScores(serverId: string): Promise<number> {
+    return await this.Score.destroy({ where: { serverId } });
+  }
+
+  /**
    * Clears active encounter names for a guild channel.
    *
    * @param serverId The Discord guild id.

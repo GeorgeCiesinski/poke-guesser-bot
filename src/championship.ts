@@ -1,14 +1,16 @@
 /**
- * Defines the `/mod championship` subcommand group. The command registration and
- * response flow exist while championship creation remains a TODO.
+ * Implements the `/mod championship` subcommand group, which ends the current
+ * championship: it announces the champion and clears the leaderboard.
  */
 import {
   ChatInputCommandInteraction,
   SlashCommandSubcommandGroupBuilder,
 } from "discord.js";
+import type { Model } from "sequelize";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
-import { CardColor } from "./card.ts";
+import { CardColor, cardMessage, createCard } from "./card.ts";
+import Leaderboard from "./leaderboard.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -16,6 +18,12 @@ import enLocalizations from "./languages/slash-commands/en.json" with {
 import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
 };
+
+/** Gold accent of the champion announcement. */
+const CHAMPION_COLOR = 0xffd700;
+
+/** Most champions named on a tie, so the message stays within Discord's limit. */
+const MAX_CHAMPIONS = 10;
 
 export default class Championship {
   /**
@@ -34,20 +42,13 @@ export default class Championship {
     switch (subcommand) {
       case "new":
         try {
-          await Championship.newChampionship(interaction.guildId!);
-          await Util.editReply(
-            interaction,
-            lang.obj["mod_championship_new_title_success"],
-            lang.obj["mod_championship_new_description_success"],
-            lang,
-            CardColor.Success,
-          );
+          await Championship.newChampionship(interaction, db, lang);
         } catch (err) {
           console.error(err);
           await Util.editReply(
             interaction,
             lang.obj["mod_championship_new_title_failed"],
-            lang.obj["mod_championship_new_description_failed"],
+            `${lang.obj["mod_championship_new_description_failed"]}${err}`,
             lang,
             CardColor.Error,
           );
@@ -66,9 +67,73 @@ export default class Championship {
     }
   }
 
-  private static newChampionship(serverId: string) {
-    // TODO: Make async when there is an actual logic
-    console.log(`TODO: Execute newChampionship Actions for server ${serverId}`);
+  /**
+   * Posts the final leaderboard with the champion for everyone to see, then
+   * deletes all scores of the guild.
+   */
+  private static async newChampionship(
+    interaction: ChatInputCommandInteraction,
+    db: Database,
+    lang: { code: string; obj: { [key: string]: string } },
+  ) {
+    const scores = await db.getScores(interaction.guildId!);
+    if (scores.length === 0) {
+      await Util.editReply(
+        interaction,
+        lang.obj["mod_championship_new_title_failed"],
+        lang.obj["mod_championship_new_no_scores"],
+        lang,
+        CardColor.Error,
+      );
+      return;
+    }
+    const leaderboard = await Leaderboard.buildCard(
+      interaction,
+      scores,
+      db,
+      lang,
+    );
+    // The deferred reply is only visible to the mod. It has to be edited before
+    // the public follow-up, which Discord would otherwise use to replace it.
+    await Util.editReply(
+      interaction,
+      lang.obj["championship"],
+      lang.obj["mod_championship_new_in_progress"],
+      lang,
+    );
+    const message = cardMessage(Championship.championCard(scores, lang));
+    await interaction.followUp({
+      ...message,
+      components: [...message.components, leaderboard],
+    });
+    // Only delete the scores once their final state is posted.
+    await db.resetScores(interaction.guildId!);
+    await Util.editReply(
+      interaction,
+      lang.obj["mod_championship_new_title_success"],
+      lang.obj["mod_championship_new_description_success"],
+      lang,
+      CardColor.Success,
+    );
+  }
+
+  /** Announces the player with the highest score, or all of them on a tie. */
+  private static championCard(
+    scores: Model[],
+    lang: { obj: { [key: string]: string } },
+  ) {
+    const score = scores[0].getDataValue("score");
+    const champions = scores
+      .filter((row) => row.getDataValue("score") === score)
+      .slice(0, MAX_CHAMPIONS)
+      .map((row) => `<@${row.getDataValue("userId")}>`);
+    return createCard(lang, {
+      title: `🏆 ${lang.obj["mod_championship_champion_title"]}`,
+      description: lang.obj["mod_championship_champion_description"]
+        .replace("<champion>", champions.join(", "))
+        .replace("<score>", String(score)),
+      color: CHAMPION_COLOR,
+    });
   }
 
   /**

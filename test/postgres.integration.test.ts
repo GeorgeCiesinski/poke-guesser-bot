@@ -86,6 +86,15 @@ Deno.test({
         await assertRejects(() => db.unsetScore(guild, "user-c"));
       });
 
+      await t.step("resetScores only clears its own guild", async () => {
+        const other = `${guild}-championship`;
+        await db.setScore(guild, "user-c", 5);
+        await db.setScore(other, "user-c", 5);
+        assertEquals(await db.resetScores(guild), 3);
+        assertEquals(await db.getScores(guild), []);
+        assertEquals(await db.resetScores(other), 1);
+      });
+
       await t.step(
         "encounters: add, read, clear returns row count",
         async () => {
