@@ -1,15 +1,15 @@
 /**
- * Implements the `/leaderboard` command, including localized rank embeds and
- * overflow table formatting for lower-ranked players.
+ * Implements the `/leaderboard` command, including the localized rank card and
+ * the table formatting for lower-ranked players.
  */
 import {
-  BaseInteraction,
   ChatInputCommandInteraction,
-  EmbedBuilder,
-  GuildMember,
+  ContainerBuilder,
+  escapeMarkdown,
+  SeparatorBuilder,
   SlashCommandBuilder,
 } from "discord.js";
-import { Model } from "sequelize";
+import { cardMessage, createCard, text } from "./card.ts";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
 import Util from "./util.ts";
@@ -19,6 +19,11 @@ import enLocalizations from "./languages/slash-commands/en.json" with {
 import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
 };
+
+/** Lowest rank shown. */
+const MAX_RANKS = 20;
+
+type Entry = { rank: number; name: string; score: number; avatarUrl: string };
 
 export default class Leaderboard {
   /**
@@ -35,143 +40,119 @@ export default class Leaderboard {
   ) {
     await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-    let table = "";
-    let longestUserLength: number = 0;
-    let userName = "";
-    let score = "";
     const scores = await db.getScores(interaction.guildId!);
     const usernameMode = (
       await db.getUsernameMode(interaction.guildId!)
     )?.getDataValue("mode");
-    const leaderboardEmbed: EmbedBuilder = Util.returnEmbed(
-      lang.obj["leaderboard_title"],
-      lang.obj["leaderboard_description"],
-      lang,
-    ).embed;
-    // The embed reserves the first five ranks for themed fields, filling empty
-    // slots with TBA so new servers still see the full leaderboard structure.
-    for (let i: number = 0; i < Math.max(5, scores.length); i++) {
-      const userId = scores[i]?.getDataValue("userId");
-      const memberObj = userId
-        ? await Util.findMember(interaction, userId)
-        : null;
-      if (memberObj) {
-        if (Array.isArray(memberObj)) {
-          userName = Util.getCorrectUsernameFormat(usernameMode, memberObj[0]);
-        } else {
-          userName = Util.getCorrectUsernameFormat(usernameMode, memberObj);
-        }
-      } else {
-        continue;
-      }
-      score = scores[i]?.getDataValue("score");
-      // If on the first element, and element exists, create champion
-      if (i == 0 && i < scores.length) {
-        leaderboardEmbed.addFields(
-          {
-            name: lang.obj["leaderboard_champion"],
-            value: lang.obj["leaderboard_all_hail"],
-          },
-          {
-            name: "🏆 " +
-              lang.obj["leaderboard_score_name"]
-                .replace("<placement>", (i + 1).toString())
-                .replace("<username>", userName),
-            value: lang.obj["leaderboard_score_value"].replace(
-              "<score>",
-              score,
-            ),
-          },
-          {
-            name: lang.obj["leaderboard_elite_four"],
-            value: lang.obj["leaderboard_next_runnerups"],
-          },
-        );
-      } else if (i == 0 && i == scores.length) {
-        leaderboardEmbed.addFields(
-          {
-            name: lang.obj["leaderboard_champion"],
-            value: lang.obj["leaderboard_all_hail"],
-          },
-          {
-            name: "🏆 " + lang.obj["leaderboard_score_name"]
-              .replace("<placement>", (i + 1).toString())
-              .replace("<username>", "TBA"),
-            value: lang.obj["leaderboard_position_not_claimed"],
-          },
-          {
-            name: lang.obj["leaderboard_elite_four"],
-            value: lang.obj["leaderboard_next_runnerups"],
-          },
-        );
-      }
-      // If on element 1-4, and element exists, create new elite four member
-      if (i > 0 && i < 5 && i < scores.length) {
-        leaderboardEmbed.addFields({
-          name: "🏅 " + lang.obj["leaderboard_score_name"]
-            .replace("<placement>", (i + 1).toString())
-            .replace("<username>", userName),
-          value: lang.obj["leaderboard_score_value"].replace("<score>", score),
-        });
-        // If on element 1-4 but element is empty, create TBA
-      } else if (i > 0 && i < 5 && i >= scores.length) {
-        leaderboardEmbed.addFields({
-          name: lang.obj["leaderboard_score_name"]
-            .replace("<placement>", (i + 1).toString())
-            .replace("<username>", "TBA"),
-          value: lang.obj["leaderboard_position_not_claimed"],
-        });
-      }
-      if (i == 5) {
-        // Runner-up rows are rendered in a code block, so pre-compute the
-        // widest visible username to keep score columns aligned.
-        longestUserLength = await Leaderboard.getLongestUsername(
-          interaction,
-          scores.slice(5),
-          usernameMode,
-        );
-      }
-      // Adds additional users into overflow leaderboard up until 20
-      // Pad first column to fit double digits, second column by longest username
-      if (i >= 5 && i < 20) {
-        table += (i + 1).toString().padEnd("00 ".length) +
-          "| " +
-          userName.padEnd(longestUserLength, " ") +
-          " | " +
-          score +
-          "\n";
-      }
-    }
-    if (scores.length > 5) {
-      leaderboardEmbed.addFields({
-        name: lang.obj["leaderboard_runnerups"],
-        value: `\`\`\`${table}\`\`\``,
-      });
-    }
-    await interaction.editReply({
-      embeds: [leaderboardEmbed],
-    });
-  }
-
-  private static async getLongestUsername(
-    interaction: BaseInteraction,
-    scores: Model[],
-    usernameModeId: number,
-  ) {
-    let longestUsernameLength: number = 0;
-    for (let i: number = 0; i < scores.length; i++) {
-      const m: GuildMember | undefined = (await Util.findMember(
+    const entries: Entry[] = [];
+    for (let i = 0; i < Math.min(MAX_RANKS, scores.length); i++) {
+      const member = await Util.findMember(
         interaction,
         scores[i].getDataValue("userId"),
-      )) as GuildMember | undefined;
-      if (m) {
-        const memberUsername = Util.getCorrectUsernameFormat(usernameModeId, m);
-        if (memberUsername.length > longestUsernameLength) {
-          longestUsernameLength = memberUsername.length;
-        }
-      }
+      );
+      // Users who left the server are hidden, but keep their rank.
+      if (!member) continue;
+      entries.push({
+        rank: i + 1,
+        name: Util.getCorrectUsernameFormat(usernameMode, member),
+        score: scores[i].getDataValue("score"),
+        avatarUrl: member.displayAvatarURL(),
+      });
     }
-    return longestUsernameLength;
+    await interaction.editReply(cardMessage(createCard(lang, {
+      title: lang.obj["leaderboard_title"],
+      description: lang.obj["leaderboard_description"],
+      extend: (container) =>
+        Leaderboard.addRanks(container, entries, scores.length === 0, lang),
+    })));
+  }
+
+  /** Adds the champion, elite four and runner-up sections that have entries. */
+  private static addRanks(
+    container: ContainerBuilder,
+    entries: Entry[],
+    isEmpty: boolean,
+    lang: { obj: { [key: string]: string } },
+  ) {
+    const caught = (entry: Entry) =>
+      lang.obj["leaderboard_score_value"].replace(
+        "<score>",
+        String(entry.score),
+      );
+    // Replacer functions, because names may contain patterns such as "$&".
+    const ranked = (entry: Entry) =>
+      lang.obj["leaderboard_score_name"]
+        .replace("<placement>", String(entry.rank))
+        .replace("<username>", () => escapeMarkdown(entry.name));
+
+    const champion = entries.find((entry) => entry.rank === 1);
+    const championHeading = `### 🏆 ${lang.obj["leaderboard_champion"]}`;
+    if (champion) {
+      container
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addSectionComponents((section) =>
+          section
+            .addTextDisplayComponents(
+              text(
+                `${championHeading}\n**${ranked(champion)}**\n${
+                  caught(champion)
+                }`,
+              ),
+            )
+            .setThumbnailAccessory((thumbnail) =>
+              thumbnail.setURL(champion.avatarUrl)
+            )
+        );
+    } else if (isEmpty) {
+      container
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addTextDisplayComponents(
+          text(
+            `${championHeading}\n${
+              lang.obj["leaderboard_position_not_claimed"]
+            }`,
+          ),
+        );
+    }
+
+    const eliteFour = entries.filter(({ rank }) => rank > 1 && rank <= 5);
+    if (eliteFour.length > 0) {
+      const medals: Record<number, string> = { 2: "🥈", 3: "🥉" };
+      const lines = eliteFour.map((entry) =>
+        `${medals[entry.rank] ?? "🏅"} **${ranked(entry)}** · ${caught(entry)}`
+      );
+      container
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addTextDisplayComponents(
+          text(
+            `### ${lang.obj["leaderboard_elite_four"]}\n${lines.join("\n")}`,
+          ),
+        );
+    }
+
+    const runnerUps = entries.filter(({ rank }) => rank > 5);
+    if (runnerUps.length > 0) {
+      container
+        .addSeparatorComponents(new SeparatorBuilder())
+        .addTextDisplayComponents(
+          text(
+            `### ${lang.obj["leaderboard_runnerups"]}\n${
+              Leaderboard.formatTable(runnerUps)
+            }`,
+          ),
+        );
+    }
+  }
+
+  /** Formats ranks as a code block with aligned columns. */
+  private static formatTable(entries: Entry[]): string {
+    // A backtick in a name could end the code block early.
+    const names = entries.map(({ name }) => name.replaceAll("`", "'"));
+    const width = Math.max(...names.map((name) => name.length));
+    const rows = entries.map(({ rank, score }, i) =>
+      `${String(rank).padEnd(2)} | ${names[i].padEnd(width)} | ${score}`
+    );
+    return `\`\`\`\n${rows.join("\n")}\n\`\`\``;
   }
 
   /**

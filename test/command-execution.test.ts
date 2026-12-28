@@ -2,7 +2,7 @@
  * Tests command-handler behavior with fake Discord interactions and mocked
  * database methods, asserting replies, routing, and state-changing calls.
  */
-import { assert, assertEquals, assertMatch } from "@std/assert";
+import { assertEquals, assertMatch } from "@std/assert";
 import {
   type ChatInputCommandInteraction,
   PermissionsBitField,
@@ -603,12 +603,13 @@ Deno.test("Leaderboard.leaderboard formats top ranks and runner-up table", async
   await Leaderboard.leaderboard(asChatInput(interaction), asDb(db));
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload) as {
-    fields: { name: string; value: string }[];
-  };
-  assert(embed.fields.some((field) => /champion/i.test(field.name)));
-  assert(embed.fields.some((field) => /user1/.test(field.name)));
-  assert(embed.fields.some((field) => /6/.test(field.value)));
+  const description = String(embedJsonFromPayload(payload).description);
+  assertMatch(description, /Champion\n\*\*1\. user1\*\*\n10 /);
+  assertMatch(description, /🥈 \*\*2\. user2\*\*/);
+  assertMatch(description, /6 {2}\| user6 \| 5/);
+  const thumbnail = componentsFromPayload(payload).find((c) => c.accessory)
+    ?.accessory as { media: { url: string } };
+  assertEquals(thumbnail.media.url, "https://example.com/avatars/user-1.png");
 });
 
 Deno.test("Leaderboard.leaderboard handles empty and missing-member boards", async () => {
@@ -620,12 +621,13 @@ Deno.test("Leaderboard.leaderboard handles empty and missing-member boards", asy
       getUsernameMode: () => Promise.resolve(modelRow({ mode: 4 })),
     })),
   );
-  const emptyEmbed = embedJsonFromPayload(
-    getLastCall(empty, "editReply")?.args[0],
-  ) as {
-    fields?: { name: string; value: string }[];
-  };
-  assertEquals(emptyEmbed.fields?.length ?? 0, 0);
+  assertMatch(
+    String(
+      embedJsonFromPayload(getLastCall(empty, "editReply")?.args[0])
+        .description,
+    ),
+    /not claimed/,
+  );
 
   const missingMember = createInteraction({ commandName: "leaderboard" });
   await Leaderboard.leaderboard(
