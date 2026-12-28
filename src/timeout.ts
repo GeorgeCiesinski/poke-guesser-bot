@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -48,6 +49,7 @@ export default class Timeout {
               lang.obj["mod_timeout_set_title_success"],
               lang.obj["mod_timeout_set_description_success"],
               lang,
+              CardColor.Success,
             );
           }
         } catch (err) {
@@ -56,6 +58,7 @@ export default class Timeout {
             lang.obj["mod_timeout_set_title_failed"],
             `${lang.obj["mod_timeout_set_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -71,6 +74,7 @@ export default class Timeout {
               lang.obj["mod_timeout_unset_title_success"],
               lang.obj["mod_timeout_unset_description_success"],
               lang,
+              CardColor.Success,
             );
           }
         } catch (err) {
@@ -79,6 +83,7 @@ export default class Timeout {
             lang.obj["mod_timeout_unset_title_failed"],
             `${lang.obj["mod_timeout_unset_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -102,6 +107,7 @@ export default class Timeout {
             lang.obj["mod_timeout_show_title_failed"],
             `${lang.obj["mod_timeout_show_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -114,6 +120,7 @@ export default class Timeout {
             .replace("<commandName>", interaction.commandName)
             .replace("<subcommandName>", subcommand),
           lang,
+          CardColor.Error,
         );
         break;
       }

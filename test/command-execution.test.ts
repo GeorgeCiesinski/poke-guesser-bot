@@ -7,6 +7,7 @@ import {
   type ChatInputCommandInteraction,
   PermissionsBitField,
 } from "discord.js";
+import { CardColor } from "../src/card.ts";
 import Championship from "../src/championship.ts";
 import type Database from "../src/data/postgres.ts";
 import Delay from "../src/delay.ts";
@@ -18,6 +19,7 @@ import Settings from "../src/settings.ts";
 import Timeout from "../src/timeout.ts";
 import Util from "../src/util.ts";
 import {
+  componentsFromPayload,
   createDb,
   createGuildMember,
   createInteraction,
@@ -49,6 +51,7 @@ Deno.test("Mod.mod denies non-moderators", async () => {
   const payload = getLastCall(interaction, "editReply")?.args[0];
   const embed = embedJsonFromPayload(payload);
   assertMatch(String(embed.title), /mod|permission|denied/i);
+  assertEquals(componentsFromPayload(payload)[0].accent_color, CardColor.Error);
 });
 
 Deno.test("Mod.mod adds score for authorized moderators", async () => {
@@ -82,6 +85,10 @@ Deno.test("Mod.mod adds score for authorized moderators", async () => {
   const payload = getLastCall(interaction, "editReply")?.args[0];
   const embed = embedJsonFromPayload(payload);
   assertMatch(String(embed.title), /success|added|score/i);
+  assertEquals(
+    componentsFromPayload(payload)[0].accent_color,
+    CardColor.Success,
+  );
 });
 
 Deno.test("Mod.mod removes score by amount or unsets when amount is absent", async () => {

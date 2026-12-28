@@ -14,6 +14,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -60,6 +61,7 @@ export default class Settings {
         lang.obj["settings_command_forbidden_error_title"],
         lang.obj["settings_command_forbidden_error_description"],
         lang,
+        CardColor.Error,
       );
       return;
     }
@@ -80,6 +82,7 @@ export default class Settings {
                   lang.obj["settings_mods_add_title_success"],
                   lang.obj["settings_mods_add_description_success"],
                   lang,
+                  CardColor.Success,
                 );
               }
             } catch (err) {
@@ -88,6 +91,7 @@ export default class Settings {
                 lang.obj["settings_mods_add_title_failed"],
                 `${lang.obj["settings_mods_add_description_failed"]}${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -102,6 +106,7 @@ export default class Settings {
                   lang.obj["settings_channels_add_title_success"],
                   lang.obj["settings_channels_add_description_success"],
                   lang,
+                  CardColor.Success,
                 );
               }
             } catch (err) {
@@ -110,6 +115,7 @@ export default class Settings {
                 lang.obj["settings_channels_add_title_failed"],
                 `${lang.obj["settings_channels_add_description_failed"]}${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -125,6 +131,7 @@ export default class Settings {
                   subcommandgroup + " " + subcommand,
                 ),
               lang,
+              CardColor.Error,
             );
           }
         }
@@ -144,6 +151,7 @@ export default class Settings {
                   lang.obj["settings_mods_remove_title_success"],
                   lang.obj["settings_mods_remove_description_success"],
                   lang,
+                  CardColor.Success,
                 );
               }
             } catch (err) {
@@ -152,6 +160,7 @@ export default class Settings {
                 lang.obj["settings_mods_remove_title_failed"],
                 `${lang.obj["settings_mods_remove_description_failed"]}${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -166,6 +175,7 @@ export default class Settings {
                   lang.obj["settings_channels_remove_title_success"],
                   lang.obj["settings_channels_remove_description_success"],
                   lang,
+                  CardColor.Success,
                 );
               }
             } catch (err) {
@@ -176,6 +186,7 @@ export default class Settings {
                   lang.obj["settings_channels_remove_description_failed"]
                 }${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -191,6 +202,7 @@ export default class Settings {
                   subcommandgroup + " " + subcommand,
                 ),
               lang,
+              CardColor.Error,
             );
         }
         break;
@@ -271,6 +283,7 @@ export default class Settings {
                     lang.obj["settings_language_set_title_success"],
                     lang.obj["settings_language_set_description_success"],
                     lang,
+                    CardColor.Success,
                   );
                 } else {
                   await Util.editReply(
@@ -278,6 +291,7 @@ export default class Settings {
                     lang.obj["settings_language_set_title_unavailable"],
                     lang.obj["settings_language_set_description_unavailable"],
                     lang,
+                    CardColor.Error,
                   );
                 }
               }
@@ -287,6 +301,7 @@ export default class Settings {
                 lang.obj["settings_language_set_title_failed"],
                 `${lang.obj["settings_language_set_description_failed"]}${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -301,6 +316,7 @@ export default class Settings {
                   lang.obj["settings_username_set_title_success"],
                   lang.obj["settings_username_set_description_success"],
                   lang,
+                  CardColor.Success,
                 );
               } else {
                 await Util.editReply(
@@ -310,6 +326,7 @@ export default class Settings {
                     lang.obj["settings_username_set_description_failed"]
                   }mode = ${mode}`,
                   lang,
+                  CardColor.Error,
                 );
               }
             } catch (err) {
@@ -318,6 +335,7 @@ export default class Settings {
                 lang.obj["settings_username_set_title_failed"],
                 `${lang.obj["settings_username_set_description_failed"]}${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -333,6 +351,7 @@ export default class Settings {
                   subcommandgroup + " " + subcommand,
                 ),
               lang,
+              CardColor.Error,
             );
             break;
           }
@@ -348,6 +367,7 @@ export default class Settings {
                 lang.obj["settings_language_unset_title_success"],
                 lang.obj["settings_language_unset_description_success"],
                 lang,
+                CardColor.Success,
               );
             } catch (err) {
               await Util.editReply(
@@ -357,6 +377,7 @@ export default class Settings {
                   lang.obj["settings_language_unset_description_failed"]
                 }: ${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -369,6 +390,7 @@ export default class Settings {
                 lang.obj["settings_username_unset_title_success"],
                 lang.obj["settings_username_unset_description_success"],
                 lang,
+                CardColor.Success,
               );
             } catch (err) {
               await Util.editReply(
@@ -378,6 +400,7 @@ export default class Settings {
                   lang.obj["settings_username_unset_description_failed"]
                 }: ${err}`,
                 lang,
+                CardColor.Error,
               );
             }
             break;
@@ -393,6 +416,7 @@ export default class Settings {
                   subcommandgroup + " " + subcommand,
                 ),
               lang,
+              CardColor.Error,
             );
             break;
           }
@@ -414,6 +438,7 @@ export default class Settings {
             lang.obj["settings_reset_title_success"],
             lang.obj["settings_reset_description_success"],
             lang,
+            CardColor.Success,
           );
         } catch (err) {
           await Util.editReply(
@@ -421,6 +446,7 @@ export default class Settings {
             lang.obj["settings_reset_title_failed"],
             `${lang.obj["settings_reset_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -522,6 +548,7 @@ export default class Settings {
             .replace("<commandName>", interaction.commandName)
             .replace("<subcommandName>", subcommandgroup + " " + subcommand),
           lang,
+          CardColor.Error,
         );
         break;
       }

@@ -10,9 +10,11 @@ import {
   Role,
   User,
 } from "discord.js";
+import { CardColor } from "../src/card.ts";
 import Util from "../src/util.ts";
 import { enLanguage, usernameModeLabels } from "./fixtures/language.ts";
 import {
+  componentsFromPayload,
   createGuildMember as createFakeGuildMember,
   createInteraction,
   embedJsonFromPayload,
@@ -356,6 +358,24 @@ Deno.test("Util.editReply sends themed cards", async () => {
   const embed = embedJsonFromPayload(payload);
   assertEquals(embed.title, "Utility Title");
   assertEquals(embed.description, "Utility body");
+});
+
+Deno.test("Util.editReply uses the given status color", async () => {
+  const interaction = createInteraction();
+
+  await Util.editReply(
+    interaction as never,
+    "Title",
+    "Body",
+    enLanguage,
+    CardColor.Error,
+  );
+
+  const payload = getLastCall(interaction, "editReply")?.args[0];
+  assertEquals(
+    componentsFromPayload(payload)[0].accent_color,
+    CardColor.Error,
+  );
 });
 
 Deno.test("Util.isModerator accepts direct members and member roles", async () => {

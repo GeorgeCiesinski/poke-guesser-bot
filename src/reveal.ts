@@ -10,6 +10,7 @@ import {
 import Database from "./data/postgres.ts";
 import Lightning from "./lightning.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -39,6 +40,7 @@ export default class Reveal {
         lang.obj["reveal_no_mod_title"],
         lang.obj["reveal_no_mod_description"],
         lang,
+        CardColor.Error,
       );
       return;
     }
@@ -92,6 +94,7 @@ export default class Reveal {
         lang.obj["reveal_no_encounter_title"],
         lang.obj["reveal_no_encounter_description"],
         lang,
+        CardColor.Error,
       );
     }
   }

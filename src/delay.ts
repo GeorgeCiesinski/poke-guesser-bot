@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -44,6 +45,7 @@ export default class Delay {
               lang.obj["mod_delay_set_title_success"],
               lang.obj["mod_delay_set_description_success"],
               lang,
+              CardColor.Success,
             );
           }
         } catch (err) {
@@ -52,6 +54,7 @@ export default class Delay {
             lang.obj["mod_delay_set_title_failed"],
             `${lang.obj["mod_delay_set_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -66,6 +69,7 @@ export default class Delay {
               lang.obj["mod_delay_unset_title_success"],
               lang.obj["mod_delay_unset_description_success"],
               lang,
+              CardColor.Success,
             );
           }
         } catch (err) {
@@ -74,6 +78,7 @@ export default class Delay {
             lang.obj["mod_delay_unset_title_failed"],
             `${lang.obj["mod_delay_unset_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -96,6 +101,7 @@ export default class Delay {
             lang.obj["mod_delay_show_title_failed"],
             `${lang.obj["mod_delay_show_description_failed"]}${err}`,
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -108,6 +114,7 @@ export default class Delay {
             .replace("<commandName>", interaction.commandName)
             .replace("<subcommandName>", subcommand),
           lang,
+          CardColor.Error,
         );
       }
     }

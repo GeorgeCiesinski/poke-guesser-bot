@@ -9,6 +9,7 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import Delay from "./delay.ts";
 import Timeout from "./timeout.ts";
@@ -99,6 +100,7 @@ export default class Mod {
                       lang.obj["mod_score_add_title_success"],
                       lang.obj["mod_score_add_description_success"],
                       lang,
+                      CardColor.Success,
                     );
                   } catch (err) {
                     await Util.editReply(
@@ -106,6 +108,7 @@ export default class Mod {
                       lang.obj["mod_score_add_title_failed"],
                       `${lang.obj["mod_score_add_description_failed"]}${err}`,
                       lang,
+                      CardColor.Error,
                     );
                   }
                   break;
@@ -126,6 +129,7 @@ export default class Mod {
                       lang.obj["mod_score_remove_title_success"],
                       lang.obj["mod_score_remove_description_success"],
                       lang,
+                      CardColor.Success,
                     );
                   } catch (err) {
                     await Util.editReply(
@@ -135,6 +139,7 @@ export default class Mod {
                         lang.obj["mod_score_remove_description_failed"]
                       }${err}`,
                       lang,
+                      CardColor.Error,
                     );
                   }
                   break;
@@ -157,6 +162,7 @@ export default class Mod {
                       lang.obj["mod_score_set_title_success"],
                       lang.obj["mod_score_set_description_success"],
                       lang,
+                      CardColor.Success,
                     );
                   } catch (err) {
                     await Util.editReply(
@@ -164,6 +170,7 @@ export default class Mod {
                       lang.obj["mod_score_set_title_failed"],
                       `${lang.obj["mod_score_set_description_failed"]}${err}`,
                       lang,
+                      CardColor.Error,
                     );
                   }
                   break;
@@ -176,6 +183,7 @@ export default class Mod {
                       .replace("<commandName>", interaction.commandName)
                       .replace("<subcommandName>", action!),
                     lang,
+                    CardColor.Error,
                   );
                 }
               }
@@ -192,6 +200,7 @@ export default class Mod {
                     subcommandgroup + " " + subcommand,
                   ),
                 lang,
+                CardColor.Error,
               );
               break;
           }
@@ -203,6 +212,7 @@ export default class Mod {
         lang.obj["mod_no_mod_title"],
         lang.obj["mod_no_mod_description"],
         lang,
+        CardColor.Error,
       );
     }
   }
