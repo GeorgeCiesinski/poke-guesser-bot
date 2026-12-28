@@ -130,12 +130,16 @@ Optionally, set `MY_DATA_LOG_CHANNEL_ID` to the id of a channel where the bot sh
 
 ## Register Slash Commands
 
-The bot uses global Discord slash commands, which need to be registered before the commands appear in Discord. Global commands can take a few minutes to show up after registration.
+The bot uses global Discord slash commands. It registers them itself each time it starts: it compares its commands with the ones Discord holds and only updates Discord when they differ, for example after an update that changed a command. Changes can take a few minutes to show up in Discord.
+
+If the update fails, the bot logs the error and keeps running with the commands Discord already has. To register the commands by hand, for example to retry, run:
 
 ```sh
 deno install
 deno run --env -ERN src/setupCommands.ts
 ```
+
+**Use a separate bot application for testing.** The commands are global, so whichever instance starts last decides the command list for every server. A test instance that shares the production token would replace production's commands with its own.
 
 ## Running the Bot
 

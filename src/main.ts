@@ -19,6 +19,7 @@ import Commands from "./commands.ts";
 import Language from "./language.ts";
 import Util from "./util.ts";
 import Database from "./data/postgres.ts";
+import { syncCommands } from "./commandSync.ts";
 
 const mySecret = Deno.env.has("TOKEN") ? Deno.env.get("TOKEN") : null; // Discord Token
 
@@ -32,8 +33,11 @@ const client = new Client({
 
 const db = new Database();
 
-client.on(Events.ClientReady, () => {
-  console.log(`Logged in as ${client.user?.tag}!`);
+client.on(Events.ClientReady, async (readyClient) => {
+  console.log(`Logged in as ${readyClient.user.tag}!`);
+  // Registers the slash commands if Discord's copy differs, so a new version
+  // brings its commands along without a manual step. Never throws.
+  await syncCommands(readyClient.rest, readyClient.application.id);
 });
 
 client.on(Events.Error, (err) => {
