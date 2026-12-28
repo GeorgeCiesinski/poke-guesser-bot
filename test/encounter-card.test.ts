@@ -5,8 +5,8 @@ import { assert, assertEquals } from "@std/assert";
 import { ComponentType, MessageFlags, MessageFlagsBitField } from "discord.js";
 import { caughtEncounterEdit, encounterMessage } from "../src/encounterCard.ts";
 import {
+  cardFromPayload,
   componentsFromPayload,
-  embedJsonFromPayload,
   enLanguage,
 } from "./helpers.ts";
 
@@ -35,7 +35,7 @@ Deno.test("caughtEncounterEdit names the catcher and removes the button", () => 
 
   assert(!components.some((c) => c.type === ComponentType.Button));
   assert(components.some((c) => c.type === ComponentType.MediaGallery));
-  assert(String(embedJsonFromPayload(edit).description).includes("<@123>"));
+  assert(String(cardFromPayload(edit).description).includes("<@123>"));
 });
 
 Deno.test("caughtEncounterEdit only removes the button of old embeds", () => {

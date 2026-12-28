@@ -19,11 +19,11 @@ import Settings from "../src/settings.ts";
 import Timeout from "../src/timeout.ts";
 import Util from "../src/util.ts";
 import {
+  cardFromPayload,
   componentsFromPayload,
   createDb,
   createGuildMember,
   createInteraction,
-  embedJsonFromPayload,
   getLastCall,
   modelRow,
 } from "./helpers.ts";
@@ -49,8 +49,8 @@ Deno.test("Mod.mod denies non-moderators", async () => {
   await Mod.mod(asChatInput(interaction), asDb(db));
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /mod|permission|denied/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /mod|permission|denied/i);
   assertEquals(componentsFromPayload(payload)[0].accent_color, CardColor.Error);
 });
 
@@ -83,8 +83,8 @@ Deno.test("Mod.mod adds score for authorized moderators", async () => {
 
   assertEquals(newScore, 7);
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /success|added|score/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /success|added|score/i);
   assertEquals(
     componentsFromPayload(payload)[0].accent_color,
     CardColor.Success,
@@ -159,8 +159,8 @@ Deno.test("Mod.mod sets score and reports invalid actions", async () => {
   });
   await Mod.mod(asChatInput(invalidInteraction), asDb(db));
   const payload = getLastCall(invalidInteraction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /invalid|error/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /invalid|error/i);
 });
 
 Deno.test("Mod.mod delegates grouped subcommands", async () => {
@@ -227,8 +227,8 @@ Deno.test("Settings.settings enforces owner or administrator permissions", async
   // Forbidden replies are captured from the fake interaction instead of sent to
   // Discord, making the permission gate easy to assert directly.
   const payload = getLastCall(forbidden, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /allowed|forbidden|permission|settings/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /allowed|forbidden|permission|settings/i);
 
   const admin = createInteraction({
     commandName: "settings",
@@ -313,10 +313,10 @@ Deno.test("Settings.settings manages mods and channels", async () => {
     subcommand: "show",
   });
   await Settings.settings(asChatInput(showMods), asDb(db));
-  const modEmbed = embedJsonFromPayload(
+  const modCard = cardFromPayload(
     getLastCall(showMods, "editReply")?.args[0],
   );
-  assertMatch(String(modEmbed.description), /mod-user/);
+  assertMatch(String(modCard.description), /mod-user/);
 
   const showChannels = createInteraction({
     commandName: "settings",
@@ -325,10 +325,10 @@ Deno.test("Settings.settings manages mods and channels", async () => {
     subcommand: "show",
   });
   await Settings.settings(asChatInput(showChannels), asDb(db));
-  const channelEmbed = embedJsonFromPayload(
+  const channelCard = cardFromPayload(
     getLastCall(showChannels, "editReply")?.args[0],
   );
-  assertMatch(String(channelEmbed.description), /channel-2/);
+  assertMatch(String(channelCard.description), /channel-2/);
 });
 
 Deno.test("Settings.settings manages language and username settings", async () => {
@@ -412,10 +412,10 @@ Deno.test("Settings.settings manages language and username settings", async () =
       asChatInput(showLanguage),
       asDb(createDb({ getLanguageCode: () => Promise.resolve("de_DE") })),
     );
-    const languageEmbed = embedJsonFromPayload(
+    const languageCard = cardFromPayload(
       getLastCall(showLanguage, "editReply")?.args[0],
     );
-    assertEquals(languageEmbed.description, "de_DE");
+    assertEquals(languageCard.description, "de_DE");
 
     const showUsername = createInteraction({
       commandName: "settings",
@@ -424,10 +424,10 @@ Deno.test("Settings.settings manages language and username settings", async () =
       subcommand: "show",
     });
     await Settings.settings(asChatInput(showUsername), asDb(db));
-    const usernameEmbed = embedJsonFromPayload(
+    const usernameCard = cardFromPayload(
       getLastCall(showUsername, "editReply")?.args[0],
     );
-    assertMatch(String(usernameEmbed.description), /Display|Name|Global/i);
+    assertMatch(String(usernameCard.description), /Display|Name|Global/i);
   } finally {
     (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists =
       originalFileExists;
@@ -461,8 +461,8 @@ Deno.test("Settings.settings reports unavailable languages", async () => {
 
     assertEquals(setLanguageCalled, false);
     const payload = getLastCall(interaction, "editReply")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.title), /unavailable|not|language/i);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.title), /unavailable|not|language/i);
   } finally {
     (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists =
       originalFileExists;
@@ -504,8 +504,8 @@ Deno.test("Settings.settings reset treats absent language as successful reset", 
     "unsetLanguage",
   ]);
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /success|reset/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /success|reset/i);
 });
 
 Deno.test("Score.score shows existing and missing scores", async () => {
@@ -526,12 +526,12 @@ Deno.test("Score.score shows existing and missing scores", async () => {
       getScore: () => Promise.resolve({ position: 2, score: 10 }),
     })),
   );
-  const existingEmbed = embedJsonFromPayload(
+  const existingCard = cardFromPayload(
     getLastCall(existing, "editReply")?.args[0],
   );
-  assertMatch(String(existingEmbed.description), /target#0/);
-  assertMatch(String(existingEmbed.description), /Position:\*\* #2/);
-  assertMatch(String(existingEmbed.description), /Score:\*\* 10/);
+  assertMatch(String(existingCard.description), /target#0/);
+  assertMatch(String(existingCard.description), /Position:\*\* #2/);
+  assertMatch(String(existingCard.description), /Score:\*\* 10/);
 
   const self = {
     id: "234567890123456789",
@@ -547,11 +547,11 @@ Deno.test("Score.score shows existing and missing scores", async () => {
     asChatInput(missing),
     asDb(createDb({ getScore: () => Promise.resolve(null) })),
   );
-  const missingEmbed = embedJsonFromPayload(
+  const missingCard = cardFromPayload(
     getLastCall(missing, "editReply")?.args[0],
   );
-  assertMatch(String(missingEmbed.description), /self#0/);
-  assertMatch(String(missingEmbed.description), /N\/A/);
+  assertMatch(String(missingCard.description), /self#0/);
+  assertMatch(String(missingCard.description), /N\/A/);
 });
 
 Deno.test("Help.help replies for valid and invalid help types", async () => {
@@ -562,10 +562,10 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
     });
     await Help.help(asChatInput(interaction), asDb(createDb()));
     const payload = getLastCall(interaction, "editReply")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.description), /\//);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.description), /\//);
     // A misspelled language key would show up as "undefined".
-    assertEquals(/undefined/.test(JSON.stringify(embed)), false);
+    assertEquals(/undefined/.test(JSON.stringify(card)), false);
     const total = componentsFromPayload(payload)
       .map((c) => c.content ?? "").join("").length;
     assertEquals(total <= 4000, true, `${type}: ${total} characters`);
@@ -580,10 +580,10 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
     invalid.calls.filter((call) => call.name === "editReply").length,
     1,
   );
-  const invalidEmbed = embedJsonFromPayload(
+  const invalidCard = cardFromPayload(
     getLastCall(invalid, "editReply")?.args[0],
   );
-  assertMatch(String(invalidEmbed.title), /invalid|error/i);
+  assertMatch(String(invalidCard.title), /invalid|error/i);
 });
 
 Deno.test("Settings.settings shows all settings at once", async () => {
@@ -688,7 +688,7 @@ Deno.test("Leaderboard.leaderboard formats top ranks and runner-up table", async
   await Leaderboard.leaderboard(asChatInput(interaction), asDb(db));
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const description = String(embedJsonFromPayload(payload).description);
+  const description = String(cardFromPayload(payload).description);
   assertMatch(description, /Champion\n\*\*1\. user1\*\*\n10 /);
   assertMatch(description, /🥈 \*\*2\. user2\*\*/);
   assertMatch(description, /6 {2}\| user6 \| 5/);
@@ -708,7 +708,7 @@ Deno.test("Leaderboard.leaderboard handles empty and missing-member boards", asy
   );
   assertMatch(
     String(
-      embedJsonFromPayload(getLastCall(empty, "editReply")?.args[0])
+      cardFromPayload(getLastCall(empty, "editReply")?.args[0])
         .description,
     ),
     /not claimed/,
@@ -768,10 +768,10 @@ Deno.test("Delay.delay replies for set, unset, show, and invalid subcommands", a
     subcommand: "invalid",
   });
   await Delay.delay(asChatInput(invalid), asDb(db));
-  const embed = embedJsonFromPayload(
+  const card = cardFromPayload(
     getLastCall(invalid, "editReply")?.args[0],
   );
-  assertMatch(String(embed.title), /invalid|error/i);
+  assertMatch(String(card.title), /invalid|error/i);
 });
 
 Deno.test("Timeout.timeout replies for set, unset, show, and invalid subcommands", async () => {
@@ -798,10 +798,10 @@ Deno.test("Timeout.timeout replies for set, unset, show, and invalid subcommands
     subcommand: "invalid",
   });
   await Timeout.timeout(asChatInput(invalid), asDb(db));
-  const embed = embedJsonFromPayload(
+  const card = cardFromPayload(
     getLastCall(invalid, "editReply")?.args[0],
   );
-  assertMatch(String(embed.title), /invalid|error/i);
+  assertMatch(String(card.title), /invalid|error/i);
 });
 
 Deno.test("Championship.championship replies for new and invalid subcommands", async () => {
@@ -819,8 +819,8 @@ Deno.test("Championship.championship replies for new and invalid subcommands", a
     subcommand: "invalid",
   });
   await Championship.championship(asChatInput(invalid), asDb(db));
-  const embed = embedJsonFromPayload(
+  const card = cardFromPayload(
     getLastCall(invalid, "editReply")?.args[0],
   );
-  assertMatch(String(embed.title), /invalid|error/i);
+  assertMatch(String(card.title), /invalid|error/i);
 });

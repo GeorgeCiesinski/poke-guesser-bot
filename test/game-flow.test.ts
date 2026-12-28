@@ -9,11 +9,11 @@ import Lightning from "../src/lightning.ts";
 import Reveal from "../src/reveal.ts";
 import Util from "../src/util.ts";
 import {
+  cardFromPayload,
   createDb,
   createGuildMember,
   createInteraction,
   createRole,
-  embedJsonFromPayload,
   getLastCall,
   modelRow,
 } from "./helpers.ts";
@@ -76,8 +76,8 @@ Deno.test("Catch.catchModalSubmitted handles correct English guesses", async () 
     ]);
     assertEquals(lightningChecked, true);
     const payload = getLastCall(btnInteraction, "followUp")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.title), /Pikachu/);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.title), /Pikachu/);
   } finally {
     (Lightning as unknown as {
       checkLightning: typeof Lightning.checkLightning;
@@ -120,9 +120,9 @@ Deno.test("Catch.catchModalSubmitted handles localized guesses", async () => {
 
     assertEquals(result, true);
     const payload = getLastCall(btnInteraction, "followUp")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.title), /Bulbasaur/);
-    assertMatch(String(embed.title), /Bisasam/);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.title), /Bulbasaur/);
+    assertMatch(String(card.title), /Bisasam/);
   } finally {
     (Lightning as unknown as {
       checkLightning: typeof Lightning.checkLightning;
@@ -155,8 +155,8 @@ Deno.test("Catch.catchModalSubmitted rejects incorrect guesses without clearing"
   assertEquals(result, false);
   assertEquals(cleared, false);
   const payload = getLastCall(btnInteraction, "followUp")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /Incorrect|incorrect|guess/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /Incorrect|incorrect|guess/i);
 });
 
 Deno.test("Catch.catchModalSubmitted does not score when another guess already caught it", async () => {
@@ -186,8 +186,8 @@ Deno.test("Catch.catchModalSubmitted does not score when another guess already c
   assertEquals(result, false);
   assertEquals(scored, false);
   const payload = getLastCall(btnInteraction, "followUp")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /encounter|Pok.mon|No/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /encounter|Pok.mon|No/i);
 });
 
 Deno.test("Catch.catchModalSubmitted handles missing encounters", async () => {
@@ -206,8 +206,8 @@ Deno.test("Catch.catchModalSubmitted handles missing encounters", async () => {
 
   assertEquals(result, false);
   const payload = getLastCall(btnInteraction, "followUp")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /encounter|Pok.mon|No/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /encounter|Pok.mon|No/i);
 });
 
 Deno.test("Catch.catchModalSubmitted returns early for unavailable guilds", async () => {
@@ -381,8 +381,8 @@ Deno.test("Explore.explore denies non-moderators", async () => {
 
     assertEquals(generated, false);
     const payload = getLastCall(interaction, "editReply")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.title), /mod|permission|denied/i);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.title), /mod|permission|denied/i);
   } finally {
     (Util as unknown as {
       generatePokemon: typeof Util.generatePokemon;
@@ -500,8 +500,8 @@ Deno.test("Reveal.reveal rejects non-moderators", async () => {
   await Reveal.reveal(interaction as never, db as never);
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /mod|permission|denied/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /mod|permission|denied/i);
 });
 
 Deno.test("Reveal.reveal handles missing encounters", async () => {
@@ -514,8 +514,8 @@ Deno.test("Reveal.reveal handles missing encounters", async () => {
   await Reveal.reveal(interaction as never, db as never);
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertMatch(String(embed.title), /encounter|Pok.mon|No/i);
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /encounter|Pok.mon|No/i);
 });
 
 Deno.test("Reveal.reveal clears encounters and checks lightning", async () => {
@@ -550,8 +550,8 @@ Deno.test("Reveal.reveal clears encounters and checks lightning", async () => {
     assertEquals(cleared, true);
     assertEquals(lightningChecked, true);
     const payload = getLastCall(interaction, "editReply")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertMatch(String(embed.description), /Pikachu/);
+    const card = cardFromPayload(payload);
+    assertMatch(String(card.description), /Pikachu/);
   } finally {
     (Lightning as unknown as {
       checkLightning: typeof Lightning.checkLightning;
@@ -593,9 +593,9 @@ Deno.test("Lightning.lightning denies non-moderators without storing loops", asy
     assertEquals(delegated, false);
     assertEquals(getLastCall(interaction, "deferReply") !== undefined, true);
     const payload = getLastCall(interaction, "editReply")?.args[0];
-    const embed = embedJsonFromPayload(payload);
-    assertEquals(embed.title, "No Mod");
-    assertMatch(String(embed.description), /\/lightning/);
+    const card = cardFromPayload(payload);
+    assertEquals(card.title, "No Mod");
+    assertMatch(String(card.description), /\/lightning/);
   } finally {
     (Explore as unknown as {
       explore: typeof Explore.explore;
@@ -636,8 +636,8 @@ Deno.test("Lightning.lightning rejects loop counts below 1 even if Discord does 
 
       assertEquals(storedLoops, undefined, `loops=${loops}`);
       const payload = getLastCall(interaction, "editReply")?.args[0];
-      const embed = embedJsonFromPayload(payload);
-      assertEquals(embed.title, "Invalid Loop Count", `loops=${loops}`);
+      const card = cardFromPayload(payload);
+      assertEquals(card.title, "Invalid Loop Count", `loops=${loops}`);
     }
     assertEquals(delegated, false);
   } finally {

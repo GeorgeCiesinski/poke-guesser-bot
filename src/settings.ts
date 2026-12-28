@@ -573,7 +573,6 @@ export default class Settings {
         break;
       }
     }
-    // returnEmbed(title, message, image=null);
   }
 
   /** Mentions a mod entry; the syntax differs for users and roles. */

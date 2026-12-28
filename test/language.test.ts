@@ -18,7 +18,7 @@ Deno.test("Language.getLanguage loads English strings by default", async () => {
 
   assertEquals(lang.code, "en_US");
   assertEquals(lang.obj.help_player_title, enUS.help_player_title);
-  assertEquals(lang.obj.embed_author_name, enUS.embed_author_name);
+  assertEquals(lang.obj.credits_text, enUS.credits_text);
 });
 
 Deno.test("Language.getLanguage loads German strings when configured", async () => {
