@@ -10,10 +10,12 @@ import {
   ButtonStyle,
   ChatInputCommandInteraction,
   ComponentType,
+  FileBuilder,
   InteractionContextType,
   MessageFlags,
   SlashCommandBuilder,
 } from "discord.js";
+import { CardColor, cardMessage, createCard } from "./card.ts";
 import Language from "./language.ts";
 import Util from "./util.ts";
 import Database from "./data/postgres.ts";
@@ -32,9 +34,6 @@ export const DELETE_CANCEL_ID = "myDataDeleteCancel";
 
 /** How long the delete confirmation buttons wait for a click. */
 export const DELETE_CONFIRM_TIMEOUT_MS = 60_000;
-
-/** Embed color for the destructive delete confirmation. */
-const WARNING_COLOR = 0xed4245;
 
 /**
  * Environment variable with the id of an optional channel where downloads and
@@ -104,16 +103,22 @@ export default class MyData {
     const file = new AttachmentBuilder(Buffer.from(json, "utf8"), {
       name: `my-data-${userId}.json`,
     });
-    const embed = Util.returnEmbed(
-      lang.obj["my_data_download_title"],
-      MyData.fillCounts(
-        lang.obj["my_data_download_description"],
-        data.scores.length,
-        data.modEntries.length,
-      ),
-      lang,
-    ).embed;
-    await interaction.editReply({ embeds: [embed], files: [file] });
+    await interaction.editReply({
+      ...cardMessage(createCard(lang, {
+        title: lang.obj["my_data_download_title"],
+        description: MyData.fillCounts(
+          lang.obj["my_data_download_description"],
+          data.scores.length,
+          data.modEntries.length,
+        ),
+        // Components V2 messages only show attachments a component refers to.
+        extend: (container) =>
+          container.addFileComponents(
+            new FileBuilder().setURL(`attachment://${file.name}`),
+          ),
+      })),
+      files: [file],
+    });
     await MyData.log(interaction, "downloaded");
   }
 
@@ -145,21 +150,16 @@ export default class MyData {
         .setLabel(lang.obj["my_data_delete_cancel_button"])
         .setStyle(ButtonStyle.Secondary),
     );
-    const prompt = await interaction.editReply({
-      embeds: [
-        Util.returnEmbed(
-          lang.obj["my_data_delete_confirm_title"],
-          MyData.fillCounts(
-            lang.obj["my_data_delete_confirm_description"],
-            data.scores.length,
-            data.modEntries.length,
-          ),
-          lang,
-          WARNING_COLOR,
-        ).embed,
-      ],
-      components: [buttons],
-    });
+    const prompt = await interaction.editReply(cardMessage(createCard(lang, {
+      title: lang.obj["my_data_delete_confirm_title"],
+      description: MyData.fillCounts(
+        lang.obj["my_data_delete_confirm_description"],
+        data.scores.length,
+        data.modEntries.length,
+      ),
+      color: CardColor.Error,
+      extend: (container) => container.addActionRowComponents(buttons),
+    })));
     const click = await prompt.awaitMessageComponent({
       componentType: ComponentType.Button,
       filter: (i) => i.user.id === interaction.user.id,
@@ -170,46 +170,40 @@ export default class MyData {
       return null;
     });
     if (!click) {
-      await interaction.editReply({
-        embeds: [
-          Util.returnEmbed(
-            lang.obj["my_data_delete_timeout_title"],
-            lang.obj["my_data_delete_timeout_description"],
-            lang,
-          ).embed,
-        ],
-        components: [],
-      });
+      await interaction.editReply(
+        cardMessage(
+          createCard(lang, {
+            title: lang.obj["my_data_delete_timeout_title"],
+            description: lang.obj["my_data_delete_timeout_description"],
+          }),
+        ),
+      );
       return;
     }
     if (click.customId !== DELETE_CONFIRM_ID) {
-      await click.update({
-        embeds: [
-          Util.returnEmbed(
-            lang.obj["my_data_delete_cancelled_title"],
-            lang.obj["my_data_delete_cancelled_description"],
-            lang,
-          ).embed,
-        ],
-        components: [],
-      });
+      await click.update(
+        cardMessage(
+          createCard(lang, {
+            title: lang.obj["my_data_delete_cancelled_title"],
+            description: lang.obj["my_data_delete_cancelled_description"],
+          }),
+        ),
+      );
       return;
     }
     const deleted = await db.deleteUserData(interaction.user.id);
-    await click.update({
-      embeds: [
-        Util.returnEmbed(
-          lang.obj["my_data_delete_success_title"],
-          MyData.fillCounts(
+    await click.update(
+      cardMessage(
+        createCard(lang, {
+          title: lang.obj["my_data_delete_success_title"],
+          description: MyData.fillCounts(
             lang.obj["my_data_delete_success_description"],
             deleted.scores,
             deleted.modEntries,
           ),
-          lang,
-        ).embed,
-      ],
-      components: [],
-    });
+        }),
+      ),
+    );
     await MyData.log(interaction, "deleted");
   }
 
