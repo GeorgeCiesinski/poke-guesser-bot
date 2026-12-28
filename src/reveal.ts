@@ -49,41 +49,32 @@ export default class Reveal {
       interaction.channelId,
     );
     if (encounter.length > 0) {
-      const pokemonNames: string[] = [];
-      let englishIndex = 0;
-      // De-duplicate localized names so repeated language variants do not make
-      // the reveal message noisy.
-      for (let i = 0; i < encounter.length; i++) {
-        encounter[i].name = encounter[i].getDataValue("name");
-        encounter[i].language = encounter[i].getDataValue("language");
-        if (!encounter[i].name) continue;
-        const lowercaseName = encounter[i].name?.toLowerCase();
-        if (!pokemonNames.includes(lowercaseName ?? "")) {
-          pokemonNames.push(lowercaseName ?? "");
-        }
-        if (encounter[i].language === "en") englishIndex = i;
-      }
-      // Build the optional parenthesized list of non-English accepted answers.
-      let inBrackets = "";
-      for (let i = 0; i < pokemonNames.length; i++) {
-        if (i == englishIndex) continue;
-        if (inBrackets == "") inBrackets = Util.capitalize(pokemonNames[i]);
-        else inBrackets += `, ${Util.capitalize(pokemonNames[i])}`;
-      }
+      // The encounter also contains the Pokemon's id as an accepted guess.
+      const names = encounter
+        .filter((row) => row.getDataValue("language") !== "id")
+        .map((row) => ({
+          name: Util.capitalize(row.getDataValue("name")),
+          language: row.getDataValue("language"),
+        }));
+      const englishName = names.find(({ language }) =>
+        language === "en"
+      )?.name ??
+        names[0]?.name ?? lang.obj["not_available"];
+      // Several languages can share a name, so list each one only once.
+      const otherNames = [...new Set(names.map(({ name }) => name))]
+        .filter((name) => name !== englishName);
       console.log(
-        `Mod requested reveal: ${encounter[englishIndex].name} (${inBrackets})`,
+        `Mod requested reveal: ${englishName} (${otherNames.join(", ")})`,
       );
       await Util.editReply(
         interaction,
         lang.obj["reveal_pokemon_escaped_title"],
         lang.obj["reveal_pokemon_escaped_description"]
+          .replace("<englishPokemon>", englishName)
           .replace(
-            "<englishPokemon>",
-            encounter[englishIndex].name
-              ? Util.capitalize(encounter[englishIndex].name!)
-              : "N/A",
-          )
-          .replace("<inBrackets>", inBrackets),
+            " (<inBrackets>)",
+            otherNames.length > 0 ? ` (${otherNames.join(", ")})` : "",
+          ),
         lang,
       );
       await db.clearEncounters(interaction.guildId!, interaction.channelId);

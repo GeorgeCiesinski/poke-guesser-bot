@@ -886,3 +886,72 @@ Deno.test("Lightning.checkLightning surfaces continuation failures", async () =>
     }).explore = originalExplore;
   }
 });
+
+async function guess(text: string, name: string) {
+  const button = createInteraction();
+  const modal = Object.assign(createInteraction(), {
+    fields: { getTextInputValue: () => text },
+  });
+  const db = createDb({
+    getEncounter: () => Promise.resolve([modelRow({ name, language: "en" })]),
+    clearEncounters: () => Promise.resolve(1),
+    getArtwork: () => Promise.resolve(null),
+    addScore: () => Promise.resolve(),
+    unsetArtwork: () => Promise.resolve(1),
+    getLightningLoops: () => Promise.resolve(null),
+  });
+  return await Catch.catchModalSubmitted(
+    button as never,
+    modal as never,
+    db as never,
+  );
+}
+
+Deno.test("Guesses ignore case, extra spaces and the kind of apostrophe", async () => {
+  assertEquals(await guess("Pikachu ", "Pikachu"), true);
+  assertEquals(await guess("  mr.  mime", "Mr. Mime"), true);
+  assertEquals(await guess("farfetch'd", "Farfetch’d"), true);
+  // The same letter typed as "e" plus a combining accent.
+  assertEquals(await guess("Flabe\u0301be\u0301", "Flabébé"), true);
+
+  assertEquals(await guess("Pika chu", "Pikachu"), false);
+  assertEquals(await guess(" ", "Pikachu"), false);
+});
+
+async function reveal(names: [name: string, language: string][]) {
+  const interaction = createInteraction({ member: createGuildMember() });
+  const db = createDb({
+    isMod: () => Promise.resolve(true),
+    getEncounter: () =>
+      Promise.resolve(
+        names.map(([name, language]) => modelRow({ name, language })),
+      ),
+    clearEncounters: () => Promise.resolve(1),
+    getLightningLoops: () => Promise.resolve(null),
+  });
+  await Reveal.reveal(interaction as never, db as never);
+  return cardFromPayload(getLastCall(interaction, "editReply")?.args[0])
+    .description;
+}
+
+Deno.test("Reveal lists every other name once and no id", async () => {
+  assertMatch(
+    await reveal([
+      ["1", "id"],
+      ["フシギダネ", "ja"],
+      ["Bulbizarre", "fr"],
+      ["Bisasam", "de"],
+      ["Bulbasaur", "es"],
+      ["Bulbasaur", "it"],
+      ["Bulbasaur", "en"],
+    ]),
+    /glimpse of Bulbasaur \(フシギダネ, Bulbizarre, Bisasam\) as/,
+  );
+});
+
+Deno.test("Reveal leaves out the brackets without other names", async () => {
+  assertMatch(
+    await reveal([["25", "id"], ["Pikachu", "en"], ["Pikachu", "de"]]),
+    /glimpse of Pikachu as/,
+  );
+});

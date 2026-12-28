@@ -16,6 +16,20 @@ import Lightning from "./lightning.ts";
 import { findRestriction } from "./restriction.ts";
 import Util from "./util.ts";
 
+/**
+ * Brings a name into the form used for comparing guesses. Phone keyboards add
+ * spaces after a word and type a straight apostrophe, while PokeAPI has a
+ * typographic one, as in "Farfetch’d".
+ */
+function normalizeName(name: string): string {
+  return name
+    .normalize("NFC")
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/[‘’]/g, "'")
+    .toLowerCase();
+}
+
 export default class Catch {
   /**
    * Processes a submitted catch guess for the encounter button that opened it.
@@ -63,11 +77,11 @@ export default class Catch {
     if (encounter.length > 0) {
       let guessed = false;
       // Each encounter stores the numeric id plus every localized species name;
-      // any exact case-insensitive match counts as a successful catch.
+      // any match that ignores case and spacing counts as a successful catch.
       for (let i = 0; i < encounter.length; i++) {
         if (
-          encounter[i].getDataValue("name").toLowerCase() ===
-            guess.toLowerCase()
+          normalizeName(encounter[i].getDataValue("name")) ===
+            normalizeName(guess)
         ) {
           // Clearing the encounter doubles as a lock: when two correct
           // guesses arrive at the same time, only the request that actually
