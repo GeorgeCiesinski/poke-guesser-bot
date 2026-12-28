@@ -15,12 +15,87 @@ import {
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
 import { CardColor } from "./card.ts";
+import { helpMessage, type HelpTopic } from "./help.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
 };
 import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
+};
+
+/** The help cards of the `/settings` subcommand groups. */
+const SETTINGS_HELP_TOPICS: Record<string, HelpTopic | undefined> = {
+  mods: {
+    title: "settings_mods_help",
+    groups: [{
+      emoji: "🛡️",
+      commands: [
+        ["/settings mods add <role or user>", "settings_mods_add"],
+        [
+          "/settings mods remove <role or user>",
+          "settings_mods_remove",
+        ],
+        ["/settings mods show", "settings_mods_show"],
+      ],
+    }],
+  },
+  channels: {
+    title: "settings_channels_help",
+    groups: [{
+      emoji: "💬",
+      commands: [
+        ["/settings channels add <channel>", "settings_channels_add"],
+        ["/settings channels remove <channel>", "settings_channels_remove"],
+        ["/settings channels show", "settings_channels_show"],
+      ],
+    }],
+  },
+  language: {
+    title: "settings_language_help",
+    groups: [{
+      emoji: "🌐",
+      commands: [
+        ["/settings language set <language code>", "settings_language_set"],
+        ["/settings language unset", "settings_language_unset"],
+        ["/settings language show", "settings_language_show"],
+      ],
+    }],
+  },
+  username: {
+    title: "settings_username_help",
+    groups: [{
+      emoji: "👤",
+      commands: [
+        ["/settings username set <mode>", "settings_username_set"],
+        [
+          "/settings username unset",
+          "settings_username_unset",
+        ],
+        ["/settings username show", "settings_username_show"],
+      ],
+    }],
+  },
+};
+
+/** The card of `/settings help`: every group plus the general commands. */
+const ALL_SETTINGS_HELP: HelpTopic = {
+  title: "settings_help",
+  groups: [
+    ...Object.values(SETTINGS_HELP_TOPICS).flatMap((topic) =>
+      topic?.groups ?? []
+    ),
+    {
+      emoji: "⚙️",
+      commands: [
+        ["/settings reset", "settings_reset"],
+        [
+          "/settings show",
+          "settings_show",
+        ],
+      ],
+    },
+  ],
 };
 
 export default class Settings {
@@ -452,92 +527,10 @@ export default class Settings {
         break;
       }
       case "help": { // /settings ? help
-        let helpTitle = "";
-        let helpDescription = "";
-        switch (subcommandgroup) {
-          case "mods": // /settings mods help
-            helpTitle = lang.obj["settings_mods_help"];
-            helpDescription =
-              `\`/settings mods add <role or user>\` - ${
-                lang.obj["settings_mods_add"]
-              }\n` +
-              `\`/settings mods remove <role or user>\` - ${
-                lang.obj["settings_mods_remove"]
-              }\n` +
-              `\`/settings mods show\` - ${lang.obj["settings_mods_show"]}`;
-            break;
-          case "channels": // /settings channels help
-            helpTitle = lang.obj["settings_channels_help"];
-            helpDescription =
-              `\`/settings channels add <role or user>\` - ${
-                lang.obj["settings_channels_add"]
-              }\n` +
-              `\`/settings channels remove <role or user>\` - ${
-                lang.obj["settings_channels_remove"]
-              }\n` +
-              `\`/settings channels show\` - ${
-                lang.obj["settings_channels_show"]
-              }`;
-            break;
-          case "language": // /settings language help
-            helpTitle = lang.obj["settings_language_help"];
-            helpDescription =
-              `\`/settings language set <language code>\` - ${
-                lang.obj["settings_language_set"]
-              }\n` +
-              `\`/settings language unset\` - ${
-                lang.obj["settings_language_unset"]
-              }\n` +
-              `\`/settings language show\` - ${
-                lang.obj["settings_language_show"]
-              }`;
-            break;
-          case "username": // /settings username help
-            helpTitle = lang.obj["settings_username_help"];
-            helpDescription =
-              `\`/settings username set <mode>\` - ${
-                lang.obj["settings_username_set"]
-              }\n` +
-              `\`/settings username unset\` - ${
-                lang.obj["settings_username_unset"]
-              }\n` +
-              `\`/settings username show\` - ${
-                lang.obj["settings_username_show"]
-              }`;
-            break;
-          default:
-            helpTitle = lang.obj["settings_help"];
-            helpDescription =
-              `\`/settings mods add <role or user>\` - ${
-                lang.obj["settings_mods_add"]
-              }\n` +
-              `\`/settings mods remove <role or user>\` - ${
-                lang.obj["settings_mods_remove"]
-              }\n` +
-              `\`/settings mods show\` - ${lang.obj["settings_mods_show"]}\n` +
-              `\`/settings channels add <role or user>\` - ${
-                lang.obj["settings_channels_add"]
-              }\n` +
-              `\`/settings channels remove <role or user>\` - ${
-                lang.obj["settings_channels_remove"]
-              }\n` +
-              `\`/settings channels show\` - ${
-                lang.obj["settings_channels_show"]
-              }\n` +
-              `\`/settings language set <language code>\` - ${
-                lang.obj["settings_language_set"]
-              }\n` +
-              `\`/settings language unset\` - ${
-                lang.obj["settings_language_unset"]
-              }\n` +
-              `\`/settings language show\` - ${
-                lang.obj["settings_language_show"]
-              }\n` +
-              `\`/settings reset\` - ${lang.obj["settings_reset"]}\n` +
-              `\`/settings show\` - ${lang.obj["settings_show"]}\n`;
-            break;
-        }
-        await Util.editReply(interaction, helpTitle, helpDescription, lang);
+        await interaction.editReply(helpMessage(
+          lang,
+          SETTINGS_HELP_TOPICS[subcommandgroup ?? ""] ?? ALL_SETTINGS_HELP,
+        ));
         break;
       }
       default: {

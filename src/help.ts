@@ -18,7 +18,7 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
 };
 
-type HelpTopic = {
+export type HelpTopic = {
   /** Language key of the heading. */
   title: string;
   /** Related commands, as pairs of usage and the description's language key. */
@@ -121,6 +121,31 @@ const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
   },
 };
 
+/**
+ * Builds a help card with a section for each group of commands.
+ *
+ * @param lang The localized strings of the guild.
+ * @param topic The commands to list.
+ */
+export function helpMessage(
+  lang: { obj: { [key: string]: string } },
+  topic: HelpTopic,
+) {
+  return cardMessage(createCard(lang, {
+    title: lang.obj[topic.title],
+    extend: (container) => {
+      for (const { emoji, commands } of topic.groups) {
+        const lines = commands.map(([usage, description]) =>
+          `${emoji} \`${usage}\`\n-# ${lang.obj[description]}`
+        );
+        container
+          .addSeparatorComponents(new SeparatorBuilder())
+          .addTextDisplayComponents(text(lines.join("\n")));
+      }
+    },
+  }));
+}
+
 export default class Help {
   /**
    * Replies with role-specific help text for admins, moderators, or players.
@@ -146,19 +171,7 @@ export default class Help {
       );
       return;
     }
-    await interaction.editReply(cardMessage(createCard(lang, {
-      title: lang.obj[topic.title],
-      extend: (container) => {
-        for (const { emoji, commands } of topic.groups) {
-          const lines = commands.map(([usage, description]) =>
-            `${emoji} \`${usage}\`\n-# ${lang.obj[description]}`
-          );
-          container
-            .addSeparatorComponents(new SeparatorBuilder())
-            .addTextDisplayComponents(text(lines.join("\n")));
-        }
-      },
-    })));
+    await interaction.editReply(helpMessage(lang, topic));
   }
 
   /**
