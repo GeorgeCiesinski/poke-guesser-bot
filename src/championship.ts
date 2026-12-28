@@ -3,7 +3,10 @@
  * championship: it announces the champion and clears the leaderboard.
  */
 import {
+  ButtonBuilder,
+  ButtonStyle,
   ChatInputCommandInteraction,
+  ComponentType,
   SlashCommandSubcommandGroupBuilder,
 } from "discord.js";
 import type { Model } from "sequelize";
@@ -18,6 +21,13 @@ import enLocalizations from "./languages/slash-commands/en.json" with {
 import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
 };
+
+/** Custom ids of the confirmation buttons. */
+export const CHAMPIONSHIP_CONFIRM_ID = "championshipConfirm";
+export const CHAMPIONSHIP_CANCEL_ID = "championshipCancel";
+
+/** How long the confirmation buttons wait for a click. */
+const CONFIRM_TIMEOUT_MS = 60_000;
 
 /** Gold accent of the champion announcement. */
 const CHAMPION_COLOR = 0xffd700;
@@ -68,37 +78,38 @@ export default class Championship {
   }
 
   /**
-   * Posts the final leaderboard with the champion for everyone to see, then
-   * deletes all scores of the guild.
+   * Asks the mod to confirm, posts the final leaderboard with the champion for
+   * everyone to see, then deletes all scores of the guild.
    */
   private static async newChampionship(
     interaction: ChatInputCommandInteraction,
     db: Database,
     lang: { code: string; obj: { [key: string]: string } },
   ) {
-    const scores = await db.getScores(interaction.guildId!);
-    if (scores.length === 0) {
-      await Util.editReply(
+    const replyNoScores = () =>
+      Util.editReply(
         interaction,
         lang.obj["mod_championship_new_title_failed"],
         lang.obj["mod_championship_new_no_scores"],
         lang,
         CardColor.Error,
       );
+    if ((await db.getScores(interaction.guildId!)).length === 0) {
+      await replyNoScores();
+      return;
+    }
+    if (!(await Championship.confirm(interaction, lang))) return;
+    // Read the scores after the confirmation, because players can still catch
+    // Pokemon while the mod decides, or another mod can end the championship.
+    const scores = await db.getScores(interaction.guildId!);
+    if (scores.length === 0) {
+      await replyNoScores();
       return;
     }
     const leaderboard = await Leaderboard.buildCard(
       interaction,
       scores,
       db,
-      lang,
-    );
-    // The deferred reply is only visible to the mod. It has to be edited before
-    // the public follow-up, which Discord would otherwise use to replace it.
-    await Util.editReply(
-      interaction,
-      lang.obj["championship"],
-      lang.obj["mod_championship_new_in_progress"],
       lang,
     );
     const message = cardMessage(Championship.championCard(scores, lang));
@@ -115,6 +126,68 @@ export default class Championship {
       lang,
       CardColor.Success,
     );
+  }
+
+  /**
+   * Asks the mod to confirm with a button. The prompt is replaced by the
+   * outcome, which also removes the buttons.
+   *
+   * @returns True when the mod confirmed in time.
+   */
+  private static async confirm(
+    interaction: ChatInputCommandInteraction,
+    lang: { obj: { [key: string]: string } },
+  ): Promise<boolean> {
+    const prompt = await interaction.editReply(cardMessage(createCard(lang, {
+      title: lang.obj["mod_championship_confirm_title"],
+      description: lang.obj["mod_championship_confirm_description"],
+      color: CardColor.Error,
+      extend: (container) =>
+        container.addActionRowComponents((row) =>
+          row.setComponents(
+            new ButtonBuilder()
+              .setCustomId(CHAMPIONSHIP_CONFIRM_ID)
+              .setLabel(lang.obj["mod_championship_confirm_button"])
+              .setStyle(ButtonStyle.Danger),
+            new ButtonBuilder()
+              .setCustomId(CHAMPIONSHIP_CANCEL_ID)
+              .setLabel(lang.obj["mod_championship_cancel_button"])
+              .setStyle(ButtonStyle.Secondary),
+          )
+        ),
+    })));
+    const click = await prompt.awaitMessageComponent({
+      componentType: ComponentType.Button,
+      filter: (i) => i.user.id === interaction.user.id,
+      time: CONFIRM_TIMEOUT_MS,
+    }).catch((err) => {
+      // Not clicking in time is expected and ends in a collector error.
+      if (err?.code !== "InteractionCollectorError") throw err;
+      return null;
+    });
+    const outcome = (title: string, description: string) =>
+      cardMessage(createCard(lang, {
+        title: lang.obj[title],
+        description: lang.obj[description],
+      }));
+    if (!click) {
+      await interaction.editReply(outcome(
+        "mod_championship_cancelled_title",
+        "mod_championship_timeout_description",
+      ));
+      return false;
+    }
+    if (click.customId !== CHAMPIONSHIP_CONFIRM_ID) {
+      await click.update(outcome(
+        "mod_championship_cancelled_title",
+        "mod_championship_cancelled_description",
+      ));
+      return false;
+    }
+    await click.update(
+      outcome("championship", "mod_championship_new_in_progress"),
+    );
+    return true;
   }
 
   /** Announces the player with the highest score, or all of them on a tie. */
