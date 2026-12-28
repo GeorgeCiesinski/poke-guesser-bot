@@ -21,12 +21,14 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
 export type HelpTopic = {
   /** Language key of the heading. */
   title: string;
+  /** Language key of a text above the commands. */
+  intro?: string;
   /** Related commands, as pairs of usage and the description's language key. */
   groups: { emoji: string; commands: [usage: string, description: string][] }[];
 };
 
 /** The help cards by the value of the command's `type` option. */
-const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
+export const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
   admin: {
     title: "help_admin_title",
     groups: [
@@ -52,6 +54,24 @@ const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
         ],
       },
       {
+        emoji: "🌐",
+        commands: [
+          ["/settings language set <language code>", "settings_language_set"],
+          ["/settings language unset", "settings_language_unset"],
+          ["/settings language show", "settings_language_show"],
+          ["/settings language help", "settings_language_help"],
+        ],
+      },
+      {
+        emoji: "👤",
+        commands: [
+          ["/settings username set <mode>", "settings_username_set"],
+          ["/settings username unset", "settings_username_unset"],
+          ["/settings username show", "settings_username_show"],
+          ["/settings username help", "settings_username_help"],
+        ],
+      },
+      {
         emoji: "⚙️",
         commands: [
           ["/settings show", "help_settings_show"],
@@ -68,24 +88,29 @@ const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
         emoji: "🌿",
         commands: [
           ["/explore", "help_explore"],
+          ["/lightning start <loops>", "help_lightning_start"],
           ["/reveal", "help_reveal"],
         ],
       },
       {
         emoji: "🎯",
         commands: [
-          ["/mod score add <user> [<score>]", "help_mod_score_add"],
-          ["/mod score remove <user> [<score>]", "help_mod_score_remove"],
-          ["/mod score set <user> [<score>]", "help_mod_score_set"],
+          ["/mod score <user> <add|remove|set> <amount>", "help_mod_score"],
         ],
       },
       {
         emoji: "⏳",
         commands: [
-          ["/mod delay set <user> <delay>", "help_mod_delay_set"],
+          [
+            "/mod delay set <user> [days] [hours] [minutes] [seconds]",
+            "help_mod_delay_set",
+          ],
           ["/mod delay unset <user>", "help_mod_delay_unset"],
           ["/mod delay show <user>", "help_mod_delay_show"],
-          ["/mod timeout set <user> <timeout>", "help_mod_timeout_set"],
+          [
+            "/mod timeout set <user> [days] [hours] [minutes] [seconds]",
+            "help_mod_timeout_set",
+          ],
           ["/mod timeout unset <user>", "help_mod_timeout_unset"],
           ["/mod timeout show <user>", "help_mod_timeout_show"],
         ],
@@ -94,20 +119,19 @@ const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
         emoji: "🏆",
         commands: [
           ["/mod championship new", "help_mod_championship_new"],
-          ["/settings mods help", "help_settings_mods_help"],
         ],
       },
     ],
   },
   player: {
     title: "help_player_title",
+    intro: "help_catch",
     groups: [
       {
         emoji: "🎮",
         commands: [
-          ["/catch <pokemon>", "help_catch"],
           ["/leaderboard", "help_leaderboard"],
-          ["/score show [<user>]", "help_score_show"],
+          ["/score show [user]", "help_score_show"],
         ],
       },
       {
@@ -133,6 +157,7 @@ export function helpMessage(
 ) {
   return cardMessage(createCard(lang, {
     title: lang.obj[topic.title],
+    description: topic.intro && lang.obj[topic.intro],
     extend: (container) => {
       for (const { emoji, commands } of topic.groups) {
         const lines = commands.map(([usage, description]) =>
