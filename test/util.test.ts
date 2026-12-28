@@ -142,17 +142,6 @@ Deno.test("Util.isUser and Util.isRole classify mentionables", () => {
   assertEquals(Util.isRole(member), false);
 });
 
-Deno.test("Util.fileExists reports file presence", async () => {
-  const dir = await Deno.makeTempDir();
-  const existing = `${dir}/exists.txt`;
-  await Deno.writeTextFile(existing, "ok");
-
-  assertEquals(await Util.fileExists(existing), true);
-  assertEquals(await Util.fileExists(`${dir}/missing.txt`), false);
-
-  await Deno.remove(dir, { recursive: true });
-});
-
 Deno.test("Util.generatePokemon selects a random PokeAPI result", async () => {
   const originalFetch = globalThis.fetch;
   const originalRandom = Math.random;

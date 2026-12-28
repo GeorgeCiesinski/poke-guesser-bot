@@ -17,7 +17,6 @@ import Mod from "../src/mod.ts";
 import Score from "../src/score.ts";
 import Settings from "../src/settings.ts";
 import Timeout from "../src/timeout.ts";
-import Util from "../src/util.ts";
 import {
   cardFromPayload,
   componentsFromPayload,
@@ -332,141 +331,121 @@ Deno.test("Settings.settings manages mods and channels", async () => {
 });
 
 Deno.test("Settings.settings manages language and username settings", async () => {
-  const originalFileExists = Util.fileExists;
-  // The handler checks the filesystem before setting a language; stub it so the
-  // test covers the command branch without depending on cwd-specific paths.
-  (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists = () =>
-    Promise.resolve(true);
+  const dbCalls: string[] = [];
+  const db = createDb({
+    setLanguage: (_guildId: string, language: string) => {
+      dbCalls.push(`setLanguage:${language}`);
+      return Promise.resolve();
+    },
+    unsetLanguage: () => {
+      dbCalls.push("unsetLanguage");
+      return Promise.resolve(1);
+    },
+    getUsernameMode: () => Promise.resolve(modelRow({ mode: 2 })),
+    setUsernameMode: (_guildId: string, mode: number) => {
+      dbCalls.push(`setUsernameMode:${mode}`);
+      return Promise.resolve();
+    },
+  });
 
-  try {
-    const dbCalls: string[] = [];
-    const db = createDb({
-      setLanguage: (_guildId: string, language: string) => {
-        dbCalls.push(`setLanguage:${language}`);
-        return Promise.resolve();
-      },
-      unsetLanguage: () => {
-        dbCalls.push("unsetLanguage");
-        return Promise.resolve(1);
-      },
-      getUsernameMode: () => Promise.resolve(modelRow({ mode: 2 })),
-      setUsernameMode: (_guildId: string, mode: number) => {
-        dbCalls.push(`setUsernameMode:${mode}`);
-        return Promise.resolve();
-      },
-    });
-
-    await Settings.settings(
-      asChatInput(createInteraction({
-        commandName: "settings",
-        admin: true,
-        subcommandGroup: "language",
-        subcommand: "set",
-        strings: { language: "de_DE" },
-      })),
-      asDb(db),
-    );
-    await Settings.settings(
-      asChatInput(createInteraction({
-        commandName: "settings",
-        admin: true,
-        subcommandGroup: "language",
-        subcommand: "unset",
-      })),
-      asDb(db),
-    );
-    await Settings.settings(
-      asChatInput(createInteraction({
-        commandName: "settings",
-        admin: true,
-        subcommandGroup: "username",
-        subcommand: "set",
-        integers: { mode: 3 },
-      })),
-      asDb(db),
-    );
-    await Settings.settings(
-      asChatInput(createInteraction({
-        commandName: "settings",
-        admin: true,
-        subcommandGroup: "username",
-        subcommand: "unset",
-      })),
-      asDb(db),
-    );
-
-    assertEquals(dbCalls, [
-      "setLanguage:de_DE",
-      "unsetLanguage",
-      "setUsernameMode:3",
-      "setUsernameMode:4",
-    ]);
-
-    const showLanguage = createInteraction({
-      commandName: "settings",
-      admin: true,
-      subcommandGroup: "language",
-      subcommand: "show",
-    });
-    await Settings.settings(
-      asChatInput(showLanguage),
-      asDb(createDb({ getLanguageCode: () => Promise.resolve("de_DE") })),
-    );
-    const languageCard = cardFromPayload(
-      getLastCall(showLanguage, "editReply")?.args[0],
-    );
-    assertEquals(languageCard.description, "de_DE");
-
-    const showUsername = createInteraction({
-      commandName: "settings",
-      admin: true,
-      subcommandGroup: "username",
-      subcommand: "show",
-    });
-    await Settings.settings(asChatInput(showUsername), asDb(db));
-    const usernameCard = cardFromPayload(
-      getLastCall(showUsername, "editReply")?.args[0],
-    );
-    assertMatch(String(usernameCard.description), /Display|Name|Global/i);
-  } finally {
-    (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists =
-      originalFileExists;
-  }
-});
-
-Deno.test("Settings.settings reports unavailable languages", async () => {
-  const originalFileExists = Util.fileExists;
-  // Force the unavailable branch and verify it does not write to the database.
-  (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists = () =>
-    Promise.resolve(false);
-  let setLanguageCalled = false;
-
-  try {
-    const interaction = createInteraction({
+  await Settings.settings(
+    asChatInput(createInteraction({
       commandName: "settings",
       admin: true,
       subcommandGroup: "language",
       subcommand: "set",
-      strings: { language: "missing" },
-    });
-    await Settings.settings(
-      asChatInput(interaction),
-      asDb(createDb({
-        setLanguage: () => {
-          setLanguageCalled = true;
-          return Promise.resolve();
-        },
-      })),
-    );
+      strings: { language: "de_DE" },
+    })),
+    asDb(db),
+  );
+  await Settings.settings(
+    asChatInput(createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommandGroup: "language",
+      subcommand: "unset",
+    })),
+    asDb(db),
+  );
+  await Settings.settings(
+    asChatInput(createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommandGroup: "username",
+      subcommand: "set",
+      integers: { mode: 3 },
+    })),
+    asDb(db),
+  );
+  await Settings.settings(
+    asChatInput(createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommandGroup: "username",
+      subcommand: "unset",
+    })),
+    asDb(db),
+  );
 
-    assertEquals(setLanguageCalled, false);
-    const payload = getLastCall(interaction, "editReply")?.args[0];
-    const card = cardFromPayload(payload);
-    assertMatch(String(card.title), /unavailable|not|language/i);
-  } finally {
-    (Util as unknown as { fileExists: typeof Util.fileExists }).fileExists =
-      originalFileExists;
-  }
+  assertEquals(dbCalls, [
+    "setLanguage:de_DE",
+    "unsetLanguage",
+    "setUsernameMode:3",
+    "setUsernameMode:4",
+  ]);
+
+  const showLanguage = createInteraction({
+    commandName: "settings",
+    admin: true,
+    subcommandGroup: "language",
+    subcommand: "show",
+  });
+  await Settings.settings(
+    asChatInput(showLanguage),
+    asDb(createDb({ getLanguageCode: () => Promise.resolve("de_DE") })),
+  );
+  const languageCard = cardFromPayload(
+    getLastCall(showLanguage, "editReply")?.args[0],
+  );
+  assertEquals(languageCard.description, "de_DE");
+
+  const showUsername = createInteraction({
+    commandName: "settings",
+    admin: true,
+    subcommandGroup: "username",
+    subcommand: "show",
+  });
+  await Settings.settings(asChatInput(showUsername), asDb(db));
+  const usernameCard = cardFromPayload(
+    getLastCall(showUsername, "editReply")?.args[0],
+  );
+  assertMatch(String(usernameCard.description), /Display|Name|Global/i);
+});
+
+Deno.test("Settings.settings reports unavailable languages", async () => {
+  let setLanguageCalled = false;
+
+  const interaction = createInteraction({
+    commandName: "settings",
+    admin: true,
+    subcommandGroup: "language",
+    subcommand: "set",
+    strings: { language: "missing" },
+  });
+  await Settings.settings(
+    asChatInput(interaction),
+    asDb(createDb({
+      setLanguage: () => {
+        setLanguageCalled = true;
+        return Promise.resolve();
+      },
+    })),
+  );
+
+  assertEquals(setLanguageCalled, false);
+  const payload = getLastCall(interaction, "editReply")?.args[0];
+  const card = cardFromPayload(payload);
+  assertMatch(String(card.title), /unavailable|not|language/i);
 });
 
 Deno.test("Settings.settings reset treats absent language as successful reset", async () => {

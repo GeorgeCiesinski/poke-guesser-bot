@@ -7,6 +7,12 @@ import Database from "./data/postgres.ts";
 /** The language used when a guild has none configured, and outside guilds. */
 export const DEFAULT_LANGUAGE_CODE = "en_US";
 
+/** The languages the bot can speak, by the name of their language file. */
+export const LANGUAGES: Record<string, string> = {
+  en_US: "English",
+  de_DE: "Deutsch",
+};
+
 export default class Language {
   /**
    * Loads the localized string table selected for a guild.
