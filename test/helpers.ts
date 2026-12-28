@@ -18,6 +18,7 @@ export type FakeOptionsConfig = {
   strings?: Record<string, string | null>;
   integers?: Record<string, number | null>;
   users?: Record<string, unknown | null>;
+  optionMembers?: Record<string, unknown | null>;
   mentionables?: Record<string, unknown | null>;
   channels?: Record<string, unknown | null>;
 };
@@ -58,6 +59,9 @@ export function createOptions(config: FakeOptionsConfig = {}) {
     },
     getUser(name: string) {
       return config.users?.[name] ?? null;
+    },
+    getMember(name: string) {
+      return config.optionMembers?.[name] ?? null;
     },
     getMentionable(name: string) {
       return config.mentionables?.[name] ?? null;
