@@ -15,7 +15,7 @@ import {
 } from "discord.js";
 import type { Model } from "sequelize";
 import Database from "./data/postgres.ts";
-import Language from "./language.ts";
+import Language, { LANGUAGES } from "./language.ts";
 import { CardColor, cardMessage, createCard, text } from "./card.ts";
 import { helpMessage, type HelpTopic } from "./help.ts";
 import Util from "./util.ts";
@@ -378,7 +378,7 @@ export default class Settings {
             try {
               const language = interaction.options.getString("language");
               if (language) {
-                if (await Util.fileExists(`./languages/${language}.json`)) {
+                if (Object.hasOwn(LANGUAGES, language)) {
                   await db.setLanguage(interaction.guild!.id, language);
                   await Util.editReply(
                     interaction,
@@ -869,6 +869,12 @@ export default class Settings {
                       .settings_language_set_language_description,
                   })
                   .setRequired(true)
+                  .setChoices(
+                    ...Object.entries(LANGUAGES).map(([value, name]) => ({
+                      name,
+                      value,
+                    })),
+                  )
               )
           )
           .addSubcommand((subcommand) =>

@@ -3,7 +3,7 @@
  */
 import { assertEquals, assertExists } from "@std/assert";
 import Database from "../src/data/postgres.ts";
-import Language from "../src/language.ts";
+import Language, { LANGUAGES } from "../src/language.ts";
 import deDE from "../src/languages/de_DE.json" with { type: "json" };
 import enUS from "../src/languages/en_US.json" with { type: "json" };
 
@@ -42,4 +42,13 @@ Deno.test("Language files define the same keys", () => {
     [],
     "keys missing in en_US.json",
   );
+});
+
+Deno.test("Every language file can be selected", async () => {
+  const files: string[] = [];
+  const dir = new URL("../src/languages/", import.meta.url);
+  for await (const entry of Deno.readDir(dir)) {
+    if (entry.isFile) files.push(entry.name.replace(/\.json$/, ""));
+  }
+  assertEquals(Object.keys(LANGUAGES).sort(), files.sort());
 });

@@ -1,6 +1,6 @@
 /**
- * Provides shared helpers for replies, member lookups, PokeAPI access,
- * username display rules, and small filesystem checks.
+ * Provides shared helpers for replies, member lookups, PokeAPI access, and
+ * username display rules.
  */
 import {
   APIGuildMember,
@@ -343,25 +343,6 @@ export default class Util {
       case 4:
       default:
         return member.user?.username;
-    }
-  }
-
-  /**
-   * Checks whether a filesystem path exists.
-   *
-   * @param path The file or directory path to inspect.
-   * @returns True when the path exists, false when it is missing.
-   */
-  static async fileExists(path: string) {
-    try {
-      await Deno.lstat(path);
-      return true;
-    } catch (err) {
-      if (err instanceof Deno.errors.NotFound) {
-        return false;
-      } else {
-        throw err;
-      }
     }
   }
 }

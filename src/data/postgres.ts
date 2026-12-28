@@ -662,34 +662,6 @@ export default class Database {
   }
 
   /**
-   * Lists available language file names without their `.json` extensions.
-   *
-   * @returns Language codes discovered in the languages directory.
-   */
-  async getLanguages() {
-    const filenames: string[] = [];
-    for await (const dirEntry of Deno.readDir("./languages")) {
-      filenames.push(
-        dirEntry.name.substring(0, dirEntry.name.lastIndexOf(".")),
-      );
-    }
-    return filenames;
-  }
-
-  /**
-   * Loads a language JSON object by code.
-   *
-   * @param language The language code to load.
-   * @returns The language string lookup object.
-   */
-  async getLanguageObject(language: string = "en_US") {
-    const languageObj = await import(`./languages/${language}.json`, {
-      with: { type: "json" },
-    });
-    return languageObj.default;
-  }
-
-  /**
    * Gets one user's score and rank within a guild.
    *
    * @param serverId The Discord guild id.
