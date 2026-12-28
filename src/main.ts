@@ -16,7 +16,6 @@ import {
   TextInputStyle,
 } from "discord.js";
 import Commands from "./commands.ts";
-import { caughtEncounterEdit } from "./encounterCard.ts";
 import Language from "./language.ts";
 import { CardColor, createCard, ephemeralCardMessage } from "./card.ts";
 import Database from "./data/postgres.ts";
@@ -165,6 +164,7 @@ async function handleInteraction(interaction: Interaction) {
     }
   } else if (interaction.isButton()) {
     if (interaction.customId == "catchBtn") {
+      if (await Commands.rejectOldCard(interaction, db)) return;
       const lang = await Language.getLanguage(interaction.guildId, db);
       // Discord buttons cannot collect free-form text directly, so the catch
       // button opens a modal and waits for the same user to submit it.
@@ -196,11 +196,7 @@ async function handleInteraction(interaction: Interaction) {
           if (err?.code !== "InteractionCollectorError") console.error(err);
         });
       if (submitted) {
-        if (await Commands.catchModalSubmitted(interaction, submitted, db)) {
-          await interaction.editReply(
-            caughtEncounterEdit(lang, interaction.message, interaction.user.id),
-          );
-        }
+        await Commands.catchModalSubmitted(interaction, submitted, db);
       }
     }
   }

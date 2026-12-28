@@ -2,7 +2,12 @@
  * Shared test doubles for Discord interactions, Sequelize-style rows, and
  * card assertions used by command-handler tests.
  */
-import { ComponentType, PermissionsBitField } from "discord.js";
+import {
+  ComponentType,
+  MessageFlags,
+  MessageFlagsBitField,
+  PermissionsBitField,
+} from "discord.js";
 import enUS from "../src/languages/en_US.json" with { type: "json" };
 
 // Records a fake Discord interaction method call. `T` is the argument type for
@@ -110,7 +115,21 @@ export function createInteraction(
             : Promise.reject(new Error("member not found")),
       },
     },
-    channel: { id: channelId, guildId },
+    channel: {
+      id: channelId,
+      guildId,
+      messages: {
+        edit: (...args: unknown[]) => {
+          calls.push({ name: "messages.edit", args });
+          return Promise.resolve();
+        },
+      },
+    },
+    // The message of a pressed button.
+    message: {
+      id: "message-1",
+      flags: new MessageFlagsBitField(MessageFlags.IsComponentsV2),
+    },
     memberPermissions: new PermissionsBitField(
       config.admin ? PermissionsBitField.Flags.Administrator : 0n,
     ),
@@ -121,6 +140,10 @@ export function createInteraction(
     },
     deferReply: (...args: unknown[]) => {
       calls.push({ name: "deferReply", args });
+      return Promise.resolve();
+    },
+    update: (...args: unknown[]) => {
+      calls.push({ name: "update", args });
       return Promise.resolve();
     },
     deferUpdate: (...args: unknown[]) => {
@@ -146,6 +169,11 @@ export function createDb(overrides: Record<string, unknown> = {}) {
     // Players are unrestricted unless a test says otherwise.
     getTimeout: () => Promise.resolve(null),
     getDelay: () => Promise.resolve(null),
+    getArtwork: () => Promise.resolve(null),
+    unsetArtwork: () => Promise.resolve(null),
+    getEncounterMessage: () => Promise.resolve(null),
+    setEncounterMessage: () => Promise.resolve(),
+    unsetEncounterMessage: () => Promise.resolve(),
     ...overrides,
   };
 }

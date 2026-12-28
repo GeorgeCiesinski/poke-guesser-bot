@@ -58,6 +58,7 @@ export default class Commands {
 
   /** Handles catch modal submissions opened from encounter buttons. */
   static catchModalSubmitted = Catch.catchModalSubmitted;
+  static rejectOldCard = Catch.rejectOldCard;
 
   /** Handles the `/leaderboard` command. */
   static leaderboard = Leaderboard.leaderboard;

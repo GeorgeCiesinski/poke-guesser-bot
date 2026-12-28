@@ -10,7 +10,13 @@ import {
   ephemeralCardMessage,
 } from "./card.ts";
 import Database from "./data/postgres.ts";
-import { pokemonFile, pokemonImage } from "./encounterCard.ts";
+import { isOldEncounterCard } from "./encounter.ts";
+import {
+  caughtEncounterEdit,
+  escapedEncounterEdit,
+  pokemonFile,
+  pokemonImage,
+} from "./encounterCard.ts";
 import Language from "./language.ts";
 import Lightning from "./lightning.ts";
 import { findRestriction } from "./restriction.ts";
@@ -30,14 +36,45 @@ function normalizeName(name: string): string {
     .toLowerCase();
 }
 
+/** Tells a player that the Pokemon of the card they used is gone. */
+function escapedMessage(lang: { obj: { [key: string]: string } }) {
+  return ephemeralCardMessage(createCard(lang, {
+    title: lang.obj["catch_escaped_title"],
+    description: lang.obj["catch_escaped_description"],
+    color: CardColor.Error,
+  }));
+}
+
 export default class Catch {
+  /**
+   * Ends the card of a pressed catch button if it belongs to an older
+   * encounter, for example because the bot couldn't edit it back then.
+   *
+   * @param interaction The button interaction, not yet answered.
+   * @param db The database that knows the current encounter message.
+   * @returns True when the card was outdated and the interaction is answered.
+   */
+  static async rejectOldCard(
+    interaction: ButtonInteraction,
+    db: Database,
+  ): Promise<boolean> {
+    const { message, guildId, channelId } = interaction;
+    if (!(await isOldEncounterCard(message, guildId!, channelId, db))) {
+      return false;
+    }
+    const lang = await Language.getLanguage(guildId!, db);
+    await interaction.update(escapedEncounterEdit(lang, message));
+    await interaction.followUp(escapedMessage(lang));
+    return true;
+  }
+
   /**
    * Processes a submitted catch guess for the encounter button that opened it.
    *
    * @param btnInteraction The button interaction that launched the catch modal.
    * @param modalInteraction The submitted modal containing the player's guess.
    * @param db The database used to read encounters, artwork, and scores.
-   * @returns True when the guess was correct and the original button should be removed.
+   * @returns True when the guess was correct.
    */
   static async catchModalSubmitted(
     btnInteraction: ButtonInteraction,
@@ -68,6 +105,18 @@ export default class Catch {
           createCard(lang, { ...restriction, color: CardColor.Error }),
         ),
       );
+      return false;
+    }
+    // A new encounter can start while the player is still typing.
+    if (
+      await isOldEncounterCard(
+        btnInteraction.message,
+        modalInteraction.guild.id,
+        btnInteraction.channelId,
+        db,
+      )
+    ) {
+      await btnInteraction.followUp(escapedMessage(lang));
       return false;
     }
     const encounter = await db.getEncounter(
@@ -102,6 +151,10 @@ export default class Catch {
             );
             return false;
           }
+          await db.unsetEncounterMessage(
+            modalInteraction.guild.id,
+            btnInteraction.channelId,
+          );
           const artwork = await db.getArtwork(
             modalInteraction.guild.id,
             btnInteraction.channelId,
@@ -169,6 +222,18 @@ export default class Catch {
             modalInteraction.guild.id,
             btnInteraction.channelId,
           );
+          // End the card first: loading the next Pokemon can take a while.
+          try {
+            await btnInteraction.editReply(
+              caughtEncounterEdit(
+                lang,
+                btnInteraction.message,
+                btnInteraction.user.id,
+              ),
+            );
+          } catch (err) {
+            console.warn("Could not end the caught encounter message:", err);
+          }
           await Lightning.checkLightning(modalInteraction, db);
           //break;
           return true;

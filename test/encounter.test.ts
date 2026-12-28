@@ -9,7 +9,9 @@ import {
   PokemonUnavailableError,
 } from "../src/encounter.ts";
 import Explore from "../src/explore.ts";
+import Catch from "../src/catch.ts";
 import Lightning from "../src/lightning.ts";
+import Reveal from "../src/reveal.ts";
 import Util from "../src/util.ts";
 import {
   cardFromPayload,
@@ -17,6 +19,7 @@ import {
   createGuildMember,
   createInteraction,
   getLastCall,
+  modelRow,
 } from "./helpers.ts";
 
 type Step = "ok" | "list fails" | "no names" | "no sprite";
@@ -126,4 +129,142 @@ Deno.test("A running round ends with a message when PokeAPI fails", async () => 
   const card = cardFromPayload(payload);
   assertEquals(card.title, "Lightning round ended");
   assertMatch(card.description, /could not be loaded/);
+});
+
+// Keeps one encounter in memory, like the database does for a channel.
+function createEncounterDb(messageId: string | null, loops: number | null) {
+  let names = [["25", "id"], ["Pikachu", "en"]];
+  let artwork: string | null = "https://example.com/art.png";
+  const db = createDb({
+    isMod: () => Promise.resolve(true),
+    clearEncounters: () => Promise.resolve(names.splice(0).length),
+    addEncounter: (_g: string, _c: string, name: string, language: string) => {
+      names = [...names, [name, language]];
+      return Promise.resolve();
+    },
+    getArtwork: () => Promise.resolve(artwork),
+    setArtwork: (_g: string, _c: string, url: string) => {
+      artwork = url;
+      return Promise.resolve();
+    },
+    unsetArtwork: () => {
+      artwork = null;
+      return Promise.resolve(1);
+    },
+    getEncounterMessage: () => Promise.resolve(messageId),
+    setEncounterMessage: (_g: string, _c: string, id: string) => {
+      messageId = id;
+      return Promise.resolve();
+    },
+    unsetEncounterMessage: () => {
+      messageId = null;
+      return Promise.resolve();
+    },
+    setLastExplore: () => Promise.resolve(),
+    addScore: () => Promise.resolve(),
+    getLightningLoops: () => Promise.resolve(loops),
+    setLightningLoops: () => Promise.resolve(),
+    unsetLightningLoops: () => Promise.resolve(1),
+  });
+  const getEncounter = () =>
+    Promise.resolve(
+      names.map(([name, language]) => modelRow({ name, language })),
+    );
+  return { ...db, getEncounter };
+}
+
+function submit(button: unknown, db: unknown, guess: string) {
+  const modal = Object.assign(createInteraction(), {
+    fields: { getTextInputValue: () => guess },
+    followUp: () => Promise.resolve({ id: "message-2" }),
+  });
+  return Catch.catchModalSubmitted(
+    button as never,
+    modal as never,
+    db as never,
+  );
+}
+
+Deno.test("/explore ends the card of the encounter it replaces", async () => {
+  const db = createEncounterDb("message-1", null);
+  const interaction = Object.assign(
+    createInteraction({ member: createGuildMember() }),
+    { editReply: () => Promise.resolve({ id: "message-2" }) },
+  );
+  await withPokeApi(
+    ["ok"],
+    () => Explore.explore(interaction as never, db as never),
+  );
+
+  const edit = getLastCall(interaction, "messages.edit");
+  assertEquals(edit?.args[0], "message-1");
+  assertMatch(cardFromPayload(edit?.args[1]).description, /got away/);
+  assertEquals(await db.getEncounterMessage(), "message-2");
+});
+
+Deno.test("/explore works when the old card can't be edited", async () => {
+  const db = createEncounterDb("deleted", null);
+  const interaction = createInteraction({ member: createGuildMember() });
+  interaction.channel.messages.edit = () =>
+    Promise.reject(new Error("Unknown Message"));
+  await withPokeApi(
+    ["ok"],
+    () => Explore.explore(interaction as never, db as never),
+  );
+  assertEquals((await db.getEncounter()).length, 2);
+});
+
+Deno.test("The button of an old card no longer opens the guess form", async () => {
+  const button = createInteraction(); // On message-1
+  const reject = (current: string | null) =>
+    Catch.rejectOldCard(
+      button as never,
+      createEncounterDb(current, null) as never,
+    );
+  // Unknown: the encounter was posted before the bot stored its message.
+  assertEquals([await reject("message-1"), await reject(null)], [false, false]);
+  assertEquals(button.calls, []);
+
+  assertEquals(await reject("message-2"), true);
+  assertEquals(button.calls.map((call) => call.name), ["update", "followUp"]);
+  const reply = cardFromPayload(button.calls[1].args[0]);
+  assertEquals(reply.title, "This pokémon is gone!");
+});
+
+Deno.test("A guess typed on an old card does not catch the new Pokémon", async () => {
+  const button = createInteraction(); // On message-1
+  const db = createEncounterDb("message-2", null);
+  assertEquals(await submit(button, db, "Pikachu"), false);
+  assertEquals((await db.getEncounter()).length, 2);
+});
+
+Deno.test("A catch ends its card before the next Pokémon is loaded", async () => {
+  const button = createInteraction();
+  const db = createEncounterDb("message-1", 2);
+  await withPokeApi(["ok"], async () => {
+    const { generatePokemon } = Util;
+    Util.generatePokemon = () => {
+      const edit = getLastCall(button, "editReply")?.args[0];
+      assertMatch(cardFromPayload(edit).description, /caught this pokémon/);
+      return generatePokemon();
+    };
+    assertEquals(await submit(button, db, "Pikachu"), true);
+  });
+  // The next encounter must not turn the caught card into an escaped one.
+  assertEquals(getLastCall(button, "messages.edit"), undefined);
+  assertEquals(await db.getEncounterMessage(), "message-2");
+});
+
+Deno.test("/reveal ends the card and shows the artwork", async () => {
+  const db = createEncounterDb("message-1", null);
+  const interaction = createInteraction({ member: createGuildMember() });
+  await Reveal.reveal(interaction as never, db as never);
+
+  assertEquals(getLastCall(interaction, "messages.edit")?.args[0], "message-1");
+  const payload = getLastCall(interaction, "editReply")?.args[0] as {
+    files: { attachment: string }[];
+  };
+  assertEquals(payload.files[0].attachment, "https://example.com/art.png");
+  assertEquals(await db.getEncounter(), []);
+  assertEquals(await db.getArtwork(), null);
 });

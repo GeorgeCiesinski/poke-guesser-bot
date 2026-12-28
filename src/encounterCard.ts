@@ -62,9 +62,33 @@ export function encounterMessage(lang: Lang, spriteUrl: string) {
   };
 }
 
+/** Removes the catch button of an encounter message and says how it ended. */
+function endedEncounterEdit(
+  lang: Lang,
+  message: Pick<Message, "flags">,
+  description: string,
+) {
+  // Encounters posted before the switch to Components V2 are embeds. Their
+  // button is the only component, so removing all components is enough. Doing
+  // that to a card would leave an empty message, which Discord rejects.
+  if (!message.flags.has(MessageFlags.IsComponentsV2)) {
+    return { components: [] };
+  }
+  return endedCard(lang, description);
+}
+
+/** The already uploaded sprite is kept. */
+function endedCard(lang: Lang, description: string) {
+  return cardMessage(createCard(lang, {
+    title: lang.obj["explore_wild_pokemon_appeared_title"],
+    description,
+    color: ENDED_COLOR,
+    extend: (container) => container.addMediaGalleryComponents(pokemonImage()),
+  }));
+}
+
 /**
- * Builds the edit that ends an encounter message: it removes the catch button
- * and names the catcher. The already uploaded sprite is kept.
+ * Builds the edit for an encounter message whose Pokemon was caught.
  *
  * @param lang The localized strings of the guild.
  * @param message The encounter message to edit.
@@ -75,19 +99,30 @@ export function caughtEncounterEdit(
   message: Pick<Message, "flags">,
   catcherId: string,
 ) {
-  // Encounters posted before the switch to Components V2 are embeds. Their
-  // button is the only component, so removing all components is enough. Doing
-  // that to a card would leave an empty message, which Discord rejects.
-  if (!message.flags.has(MessageFlags.IsComponentsV2)) {
-    return { components: [] };
-  }
-  return cardMessage(createCard(lang, {
-    title: lang.obj["explore_wild_pokemon_appeared_title"],
-    description: lang.obj["explore_pokemon_caught_by"].replace(
+  return endedEncounterEdit(
+    lang,
+    message,
+    lang.obj["explore_pokemon_caught_by"].replace(
       "<catcher>",
       `<@${catcherId}>`,
     ),
-    color: ENDED_COLOR,
-    extend: (container) => container.addMediaGalleryComponents(pokemonImage()),
-  }));
+  );
+}
+
+/**
+ * Builds the edit for an encounter message whose Pokemon nobody caught.
+ *
+ * @param lang The localized strings of the guild.
+ * @param message The encounter message to edit.
+ */
+export function escapedEncounterEdit(
+  lang: Lang,
+  message: Pick<Message, "flags">,
+) {
+  return endedEncounterEdit(lang, message, lang.obj["explore_pokemon_escaped"]);
+}
+
+/** The same edit for a message that is known to be a card. */
+export function escapedCard(lang: Lang) {
+  return endedCard(lang, lang.obj["explore_pokemon_escaped"]);
 }
