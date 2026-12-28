@@ -4,8 +4,10 @@
 import {
   ChatInputCommandInteraction,
   MessageFlags,
+  SeparatorBuilder,
   SlashCommandBuilder,
 } from "discord.js";
+import { CardColor, cardMessage, createCard, text } from "./card.ts";
 import Util from "./util.ts";
 import Language from "./language.ts";
 import Database from "./data/postgres.ts";
@@ -14,6 +16,109 @@ import enLocalizations from "./languages/slash-commands/en.json" with {
 };
 import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
+};
+
+type HelpTopic = {
+  /** Language key of the heading. */
+  title: string;
+  /** Related commands, as pairs of usage and the description's language key. */
+  groups: { emoji: string; commands: [usage: string, description: string][] }[];
+};
+
+/** The help cards by the value of the command's `type` option. */
+const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
+  admin: {
+    title: "help_admin_title",
+    groups: [
+      {
+        emoji: "🛡️",
+        commands: [
+          ["/settings mods add <role or user>", "help_settings_mods_add"],
+          ["/settings mods remove <role or user>", "help_settings_mods_remove"],
+          ["/settings mods show", "help_settings_mods_show"],
+          ["/settings mods help", "help_settings_mods_help"],
+        ],
+      },
+      {
+        emoji: "💬",
+        commands: [
+          ["/settings channels add <channel>", "help_settings_channels_add"],
+          [
+            "/settings channels remove <channel>",
+            "help_settings_channels_remove",
+          ],
+          ["/settings channels show", "help_settings_channels_show"],
+          ["/settings channels help", "help_settings_channels_help"],
+        ],
+      },
+      {
+        emoji: "⚙️",
+        commands: [
+          ["/settings show", "help_settings_show"],
+          ["/settings reset", "help_settings_reset"],
+          ["/settings help", "help_settings_help"],
+        ],
+      },
+    ],
+  },
+  mod: {
+    title: "help_mod_title",
+    groups: [
+      {
+        emoji: "🌿",
+        commands: [
+          ["/explore", "help_explore"],
+          ["/reveal", "help_reveal"],
+        ],
+      },
+      {
+        emoji: "🎯",
+        commands: [
+          ["/mod score add <user> [<score>]", "help_mod_score_add"],
+          ["/mod score remove <user> [<score>]", "help_mod_score_remove"],
+          ["/mod score set <user> [<score>]", "help_mod_score_set"],
+        ],
+      },
+      {
+        emoji: "⏳",
+        commands: [
+          ["/mod delay set <user> <delay>", "help_mod_delay_set"],
+          ["/mod delay unset <user>", "help_mod_delay_unset"],
+          ["/mod delay show <user>", "help_mod_delay_show"],
+          ["/mod timeout set <user> <timeout>", "help_mod_timeout_set"],
+          ["/mod timeout unset <user>", "help_mod_timeout_unset"],
+          ["/mod timeout show <user>", "help_mod_timeout_show"],
+        ],
+      },
+      {
+        emoji: "🏆",
+        commands: [
+          ["/mod championship new", "help_mod_championship_new"],
+          ["/settings mods help", "help_settings_mods_help"],
+        ],
+      },
+    ],
+  },
+  player: {
+    title: "help_player_title",
+    groups: [
+      {
+        emoji: "🎮",
+        commands: [
+          ["/catch <pokemon>", "help_catch"],
+          ["/leaderboard", "help_leaderboard"],
+          ["/score show [<user>]", "help_score_show"],
+        ],
+      },
+      {
+        emoji: "🔒",
+        commands: [
+          ["/my-data download", "help_my_data_download"],
+          ["/my-data delete", "help_my_data_delete"],
+        ],
+      },
+    ],
+  },
 };
 
 export default class Help {
@@ -28,90 +133,32 @@ export default class Help {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral }); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guild!.id, db);
     const type = interaction.options.getString("type");
-    let title = "";
-    let description = "";
-    switch (type) {
-      case "admin":
-        title = lang.obj["help_admin_title"];
-        description =
-          `\`/settings mods add <role or user>\` - ${
-            lang.obj["help_settings_mods_add"]
-          }\n` +
-          `\`/settings mods remove <role or user>\` - ${
-            lang.obj["help_settings_mods_remove"]
-          }\n` +
-          `\`/settings mods show\` - ${lang.obj["help_settings_mods_show"]}\n` +
-          `\`/settings mods help\` - ${lang.obj["help_settings_mods_help"]}\n` +
-          `\`/settings channels add <channel>\` - ${
-            lang.obj["help_settings_channels_add"]
-          }\n` +
-          `\`/settings channels remove <channel>\` - ${
-            lang.obj["help_settings_channels_remove"]
-          }\n` +
-          `\`/settings channels show\` - ${
-            lang.obj["help_settings_channels_show"]
-          }\n` +
-          `\`/settings channels help\` - ${
-            lang.obj["help_settings_channels_help"]
-          }\n` +
-          `\`/settings show\` - ${lang.obj["help_settings_show"]}\n` +
-          `\`/settings reset\` - ${lang.obj["help_settings_reset"]}\n` +
-          `\`/settings help\` - ${lang.obj["help_settings_help"]}\n`;
-        break;
-      case "mod":
-        title = lang.obj["help_mod_title"];
-        description = `\`/explore\` - ${lang.obj["help_explore"]}\n` +
-          `\`/reveal\` - ${lang.obj["help_reveal"]}\n` +
-          `\`/mod score add <user> [<score>]\` - ${
-            lang.obj["help_mod_score_add"]
-          }\n` +
-          `\`/settings mods help\` - ${lang.obj["help_settings_mods_help"]}\n` +
-          `\`/mod score remove <user> [<score>]\` - ${
-            lang.obj["help_mod_score_remove"]
-          }\n` +
-          `\`/mod score set <user> [<score>]\` - ${
-            lang.obj["help_mod_score_set"]
-          }\n` +
-          `\`/mod delay set <user> <delay>\` - ${
-            lang.obj["help_mod_delay_set"]
-          }\n` +
-          `\`/mod delay unset <user>\` - ${
-            lang.obj["help_mod_delay_unset"]
-          }\n` +
-          `\`/mod delay show <user>\` - ${lang.obj["help_mod_delay_show"]}\n` +
-          `\`/mod timeout set <user> <timeout>\` - ${
-            lang.obj["help_mod_timeout_set"]
-          }\n` +
-          `\`/mod timeout unset <user>\` - ${
-            lang.obj["help_mod_timeout_unset"]
-          }\n` +
-          `\`/mod timeout show <user>\` - ${
-            lang.obj["help_mod_timeout_show"]
-          }\n` +
-          `\`/mod championship new\` - ${
-            lang.obj["help_mod_championship_new"]
-          }\n`;
-        break;
-      case "player":
-        title = lang.obj["help_player_title"];
-        description = `\`/catch <pokemon>\` - ${lang.obj["help_catch"]}\n` +
-          `\`/leaderboard\` - ${lang.obj["help_leaderboard"]}\n` +
-          `\`/score show [<user>]\` - ${lang.obj["help_score_show"]}\n` +
-          `\`/my-data download\` - ${lang.obj["help_my_data_download"]}\n` +
-          `\`/my-data delete\` - ${lang.obj["help_my_data_delete"]}\n`;
-        break;
-      default:
-        await Util.editReply(
-          interaction,
-          lang.obj["error_invalid_subcommand_title"],
-          lang.obj["error_invalid_subcommand_description"]
-            .replace("<commandName>", interaction.commandName)
-            .replace("<subcommandName>", type ? type : "null"),
-          lang,
-        );
-        return;
+    const topic = type ? HELP_TOPICS[type] : undefined;
+    if (!topic) {
+      await Util.editReply(
+        interaction,
+        lang.obj["error_invalid_subcommand_title"],
+        lang.obj["error_invalid_subcommand_description"]
+          .replace("<commandName>", interaction.commandName)
+          .replace("<subcommandName>", type ? type : "null"),
+        lang,
+        CardColor.Error,
+      );
+      return;
     }
-    await Util.editReply(interaction, title, description, lang);
+    await interaction.editReply(cardMessage(createCard(lang, {
+      title: lang.obj[topic.title],
+      extend: (container) => {
+        for (const { emoji, commands } of topic.groups) {
+          const lines = commands.map(([usage, description]) =>
+            `${emoji} \`${usage}\`\n-# ${lang.obj[description]}`
+          );
+          container
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(text(lines.join("\n")));
+        }
+      },
+    })));
   }
 
   /**

@@ -564,6 +564,11 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
     const payload = getLastCall(interaction, "editReply")?.args[0];
     const embed = embedJsonFromPayload(payload);
     assertMatch(String(embed.description), /\//);
+    // A misspelled language key would show up as "undefined".
+    assertEquals(/undefined/.test(JSON.stringify(embed)), false);
+    const total = componentsFromPayload(payload)
+      .map((c) => c.content ?? "").join("").length;
+    assertEquals(total <= 4000, true, `${type}: ${total} characters`);
   }
 
   const invalid = createInteraction({
