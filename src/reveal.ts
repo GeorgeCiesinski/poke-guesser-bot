@@ -2,11 +2,7 @@
  * Implements `/reveal`, allowing moderators to end the current encounter and
  * show the correct Pokemon names.
  */
-import {
-  ChatInputCommandInteraction,
-  GuildMember,
-  SlashCommandBuilder,
-} from "discord.js";
+import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import Database from "./data/postgres.ts";
 import Lightning from "./lightning.ts";
 import Language from "./language.ts";
@@ -28,20 +24,8 @@ export default class Reveal {
    * @returns A promise that resolves after the reveal reply is edited.
    */
   static async reveal(interaction: ChatInputCommandInteraction, db: Database) {
-    await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-    const isMod = await Util.isModerator(
-      interaction.member as GuildMember | null,
-      db,
-    );
-    if (!isMod) {
-      await Util.editReply(
-        interaction,
-        lang.obj["reveal_no_mod_title"],
-        lang.obj["reveal_no_mod_description"],
-        lang,
-        CardColor.Error,
-      );
+    if (!(await Util.deferForModerator(interaction, db, lang, "reveal"))) {
       return;
     }
     const encounter = await db.getEncounter(

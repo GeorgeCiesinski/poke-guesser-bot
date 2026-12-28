@@ -4,7 +4,6 @@
  */
 import {
   ChatInputCommandInteraction,
-  GuildMember,
   ModalSubmitInteraction,
   SlashCommandBuilder,
 } from "discord.js";
@@ -28,32 +27,16 @@ export default class Lightning {
    *
    * @param interaction The Discord slash-command interaction.
    * @param db The database used to verify mods and persist remaining loops.
-   * @param preventDefer Set true when the interaction was already deferred.
    * @returns A promise that resolves after the first encounter is posted or denied.
    */
   static async lightning(
     interaction: ChatInputCommandInteraction,
     db: Database,
-    preventDefer: boolean = false,
   ) {
-    if (!preventDefer) await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-
     // Check before persisting loop state: otherwise a denied request would leave
     // loops behind that chain encounters after the next mod-started catch.
-    if (
-      !(await Util.isModerator(
-        interaction.member as GuildMember | null,
-        db,
-      ))
-    ) {
-      await Util.editReply(
-        interaction,
-        lang.obj["lightning_no_mod_title"],
-        lang.obj["lightning_no_mod_description"],
-        lang,
-        CardColor.Error,
-      );
+    if (!(await Util.deferForModerator(interaction, db, lang, "lightning"))) {
       return;
     }
 

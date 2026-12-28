@@ -380,7 +380,9 @@ Deno.test("Explore.explore denies non-moderators", async () => {
     await Explore.explore(interaction as never, db as never);
 
     assertEquals(generated, false);
-    const payload = getLastCall(interaction, "editReply")?.args[0];
+    assertEquals(interaction.calls.map((call) => call.name), ["reply"]);
+    const payload = interaction.calls[0].args[0];
+    assertEquals((payload as { flags: number[] }).flags.includes(64), true); // Ephemeral
     const card = cardFromPayload(payload);
     assertMatch(String(card.title), /mod|permission|denied/i);
   } finally {
@@ -499,7 +501,9 @@ Deno.test("Reveal.reveal rejects non-moderators", async () => {
 
   await Reveal.reveal(interaction as never, db as never);
 
-  const payload = getLastCall(interaction, "editReply")?.args[0];
+  assertEquals(interaction.calls.map((call) => call.name), ["reply"]);
+  const payload = interaction.calls[0].args[0];
+  assertEquals((payload as { flags: number[] }).flags.includes(64), true); // Ephemeral
   const card = cardFromPayload(payload);
   assertMatch(String(card.title), /mod|permission|denied/i);
 });
@@ -591,8 +595,9 @@ Deno.test("Lightning.lightning denies non-moderators without storing loops", asy
     // Stored loops would make the next mod-started encounter chain on catch.
     assertEquals(storedLoops, undefined);
     assertEquals(delegated, false);
-    assertEquals(getLastCall(interaction, "deferReply") !== undefined, true);
-    const payload = getLastCall(interaction, "editReply")?.args[0];
+    assertEquals(interaction.calls.map((call) => call.name), ["reply"]);
+    const payload = interaction.calls[0].args[0];
+    assertEquals((payload as { flags: number[] }).flags.includes(64), true); // Ephemeral
     const card = cardFromPayload(payload);
     assertEquals(card.title, "No Mod");
     assertMatch(String(card.description), /\/lightning/);

@@ -115,6 +115,10 @@ export function createInteraction(
       config.admin ? PermissionsBitField.Flags.Administrator : 0n,
     ),
     options: createOptions(config),
+    reply: (...args: unknown[]) => {
+      calls.push({ name: "reply", args });
+      return Promise.resolve();
+    },
     deferReply: (...args: unknown[]) => {
       calls.push({ name: "deferReply", args });
       return Promise.resolve();
