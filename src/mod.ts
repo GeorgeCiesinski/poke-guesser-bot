@@ -22,6 +22,20 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
   type: "json",
 };
 
+/**
+ * Rejects amounts below a minimum. The option's own minimum is 0, but adding or
+ * removing 0 points makes no sense.
+ */
+function requireAmount(
+  amount: number,
+  min: number,
+  lang: { obj: { [key: string]: string } },
+) {
+  if (amount < min) {
+    throw lang.obj["mod_score_amount_too_low"].replace("{min}", String(min));
+  }
+}
+
 export default class Mod {
   /**
    * Routes moderator subcommands after verifying the invoker has mod access.
@@ -60,41 +74,14 @@ export default class Mod {
               const user = interaction.options.getUser("user", false) ||
                 interaction.user;
               const action = interaction.options.getString("action", false);
-              const amount = interaction.options.getInteger("amount", false);
+              const amount = interaction.options.getInteger("amount", true);
               // The score action is user-selected because Discord slash commands
               // cannot express dynamic verbs inside one subcommand name.
               switch (action) {
                 case "add": {
                   try {
-                    const dbScore = await db.getScore(
-                      interaction.guild!.id,
-                      user.id,
-                    );
-                    if (amount) {
-                      if (dbScore) {
-                        await db.setScore(
-                          interaction.guild!.id,
-                          user.id,
-                          dbScore.score + amount,
-                        );
-                      } else {
-                        await db.setScore(
-                          interaction.guild!.id,
-                          user.id,
-                          amount,
-                        );
-                      }
-                    } else {
-                      if (dbScore) {
-                        await db.setScore(
-                          interaction.guild!.id,
-                          user.id,
-                          dbScore.score + 1,
-                        );
-                      } else {
-                        await db.setScore(interaction.guild!.id, user.id, 0);
-                      }
-                    }
+                    requireAmount(amount, 1, lang);
+                    await db.addScore(interaction.guild!.id, user.id, amount);
                     await Util.editReply(
                       interaction,
                       lang.obj["mod_score_add_title_success"],
@@ -115,15 +102,12 @@ export default class Mod {
                 }
                 case "remove": {
                   try {
-                    if (amount) {
-                      await db.removeScore(
-                        interaction.guild!.id,
-                        user.id,
-                        amount,
-                      );
-                    } else {
-                      await db.unsetScore(interaction.guild!.id, user.id);
-                    }
+                    requireAmount(amount, 1, lang);
+                    await db.removeScore(
+                      interaction.guild!.id,
+                      user.id,
+                      amount,
+                    );
                     await Util.editReply(
                       interaction,
                       lang.obj["mod_score_remove_title_success"],
@@ -146,17 +130,8 @@ export default class Mod {
                 }
                 case "set": {
                   try {
-                    if (amount && amount >= 0) {
-                      await db.setScore(interaction.guild!.id, user.id, amount);
-                    } else {
-                      const dbScore = await db.getScore(
-                        interaction.guild!.id,
-                        user.id,
-                      );
-                      if (!dbScore) {
-                        await db.setScore(interaction.guild!.id, user.id, 0);
-                      }
-                    }
+                    requireAmount(amount, 0, lang);
+                    await db.setScore(interaction.guild!.id, user.id, amount);
                     await Util.editReply(
                       interaction,
                       lang.obj["mod_score_set_title_success"],
@@ -297,6 +272,7 @@ export default class Mod {
               .setDescriptionLocalizations({
                 de: deLocalizations.mod_score_amount_description,
               })
+              .setMinValue(0)
               .setRequired(true)
           )
       )

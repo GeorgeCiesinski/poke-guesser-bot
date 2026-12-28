@@ -68,20 +68,19 @@ Deno.test("Mod.mod adds score for authorized moderators", async () => {
     users: { user: target },
     member: createGuildMember(),
   });
-  let newScore: number | undefined;
+  let added: number | undefined;
   const db = createDb({
     isMod: () => Promise.resolve(true),
-    getScore: () => Promise.resolve({ score: 4 }),
-    setScore: (_guildId: string, userId: string, score: number) => {
+    addScore: (_guildId: string, userId: string, score: number) => {
       assertEquals(userId, "123456789012345678");
-      newScore = score;
+      added = score;
       return Promise.resolve();
     },
   });
 
   await Mod.mod(asChatInput(interaction), asDb(db));
 
-  assertEquals(newScore, 7);
+  assertEquals(added, 3);
   const payload = getLastCall(interaction, "editReply")?.args[0];
   const card = cardFromPayload(payload);
   assertMatch(String(card.title), /success|added|score/i);
@@ -91,7 +90,7 @@ Deno.test("Mod.mod adds score for authorized moderators", async () => {
   );
 });
 
-Deno.test("Mod.mod removes score by amount or unsets when amount is absent", async () => {
+Deno.test("Mod.mod removes score by amount", async () => {
   const target = {
     id: "123456789012345678",
     username: "target",
@@ -119,6 +118,54 @@ Deno.test("Mod.mod removes score by amount or unsets when amount is absent", asy
   await Mod.mod(asChatInput(interaction), asDb(db));
 
   assertEquals(removedAmount, 2);
+});
+
+Deno.test("Mod.mod checks the amount of every score action", async () => {
+  const run = async (action: string, amount: number) => {
+    const writes: string[] = [];
+    const write = (name: string) => (...args: unknown[]) => {
+      writes.push(`${name}:${args[2]}`);
+      return Promise.resolve();
+    };
+    const interaction = createInteraction({
+      commandName: "mod",
+      subcommand: "score",
+      strings: { action },
+      integers: { amount },
+      member: createGuildMember(),
+    });
+    await Mod.mod(
+      asChatInput(interaction),
+      asDb(createDb({
+        isMod: () => Promise.resolve(true),
+        // The user already has points.
+        getScore: () => Promise.resolve({ score: 10 }),
+        addScore: write("add"),
+        removeScore: write("remove"),
+        unsetScore: write("unset"),
+        setScore: write("set"),
+      })),
+    );
+    const payload = getLastCall(interaction, "editReply")?.args[0];
+    const failed = componentsFromPayload(payload)[0].accent_color ===
+      CardColor.Error;
+    return { writes, failed };
+  };
+
+  assertEquals(await run("set", 0), { writes: ["set:0"], failed: false });
+  assertEquals(await run("add", 1), { writes: ["add:1"], failed: false });
+  assertEquals(await run("remove", 1), { writes: ["remove:1"], failed: false });
+  for (
+    const [action, amount] of [
+      ["set", -1],
+      ["add", 0],
+      ["add", -50],
+      ["remove", 0],
+      ["remove", -1],
+    ] as const
+  ) {
+    assertEquals(await run(action, amount), { writes: [], failed: true });
+  }
 });
 
 Deno.test("Mod.mod sets score and reports invalid actions", async () => {

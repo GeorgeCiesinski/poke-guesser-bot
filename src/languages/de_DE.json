@@ -107,6 +107,7 @@
   "mod_score_unset_not_set": "Die Punktzahl kann nicht entfernt werden, da sie nicht existiert",
   "mod_no_mod_title": "Kein Mod!",
   "mod_no_mod_description": "Du musst ein Bot-Mod sein um den Command ausführen zu können!",
+  "mod_score_amount_too_low": "Die Anzahl muss mindestens {min} sein.",
   "mod_score_add_title_success": "Punktzahl hinzugefügt!",
   "mod_score_add_description_success": "Punktzahl erfolgreich hinzugefügt!",
   "mod_score_add_title_failed": "Punktzahl hinzufügen fehlgeschlagen!",
