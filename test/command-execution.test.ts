@@ -513,6 +513,7 @@ Deno.test("Score.score shows existing and missing scores", async () => {
     id: "123456789012345678",
     username: "target",
     tag: "target#0",
+    displayAvatarURL: () => "https://example.com/target.png",
   };
   const existing = createInteraction({
     commandName: "score",
@@ -528,17 +529,19 @@ Deno.test("Score.score shows existing and missing scores", async () => {
   const existingEmbed = embedJsonFromPayload(
     getLastCall(existing, "editReply")?.args[0],
   );
-  assertEquals(existingEmbed.title, "target#0");
-  assertMatch(String(existingEmbed.description), /10/);
-  assertMatch(String(existingEmbed.description), /2/);
+  assertMatch(String(existingEmbed.description), /target#0/);
+  assertMatch(String(existingEmbed.description), /Position:\*\* #2/);
+  assertMatch(String(existingEmbed.description), /Score:\*\* 10/);
 
+  const self = {
+    id: "234567890123456789",
+    tag: "self#0",
+    displayAvatarURL: () => "https://example.com/self.png",
+  };
   const missing = createInteraction({
     commandName: "score",
     subcommand: "show",
-    user: {
-      id: "234567890123456789",
-      tag: "self#0",
-    },
+    user: self,
   });
   await Score.score(
     asChatInput(missing),
@@ -547,7 +550,7 @@ Deno.test("Score.score shows existing and missing scores", async () => {
   const missingEmbed = embedJsonFromPayload(
     getLastCall(missing, "editReply")?.args[0],
   );
-  assertEquals(missingEmbed.title, "self#0");
+  assertMatch(String(missingEmbed.description), /self#0/);
   assertMatch(String(missingEmbed.description), /N\/A/);
 });
 

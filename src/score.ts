@@ -1,10 +1,14 @@
 /**
  * Implements the `/score` command for showing a user's current guild score.
  */
-import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
+import {
+  ChatInputCommandInteraction,
+  escapeMarkdown,
+  SlashCommandBuilder,
+} from "discord.js";
+import { cardMessage, createCard, text } from "./card.ts";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
-import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
 };
@@ -23,30 +27,30 @@ export default class Score {
   static async score(interaction: ChatInputCommandInteraction, db: Database) {
     await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-    let title = "";
-    let description = "";
-    const subcommand = interaction.options.getSubcommand();
-    switch (subcommand) {
-      case "show": {
-        let user = interaction.options.getUser("user", false);
-        if (!user) user = interaction.user;
-        const userScore = await db.getScore(interaction.guild!.id, user.id);
-        title = user.tag;
-        if (userScore) {
-          description = `**${lang.obj["user"]}**: <@${user.id}>\n**${
-            lang.obj["position"]
-          }**: ${userScore.position}\n**${
-            lang.obj["score"]
-          }**: ${userScore.score}`;
-        } else {
-          description = `**${lang.obj["user"]}**: <@${user.id}>\n**${
-            lang.obj["position"]
-          }**: N/A\n**${lang.obj["score"]}**: N/A`;
-        }
-        break;
-      }
-    }
-    await Util.editReply(interaction, title, description, lang);
+    // "show" is the only subcommand.
+    const user = interaction.options.getUser("user", false) ??
+      interaction.user;
+    const userScore = await db.getScore(interaction.guild!.id, user.id);
+    const notAvailable = lang.obj["not_available"];
+    const position = userScore ? `#${userScore.position}` : notAvailable;
+    const score = userScore ? userScore.score : notAvailable;
+    await interaction.editReply(cardMessage(createCard(lang, {
+      title: lang.obj["score"],
+      extend: (container) =>
+        container.addSectionComponents((section) =>
+          section
+            .addTextDisplayComponents(
+              text(
+                `### ${escapeMarkdown(user.tag)}\n<@${user.id}>\n` +
+                  `🏅 **${lang.obj["position"]}:** ${position}\n` +
+                  `🎯 **${lang.obj["score"]}:** ${score}`,
+              ),
+            )
+            .setThumbnailAccessory((thumbnail) =>
+              thumbnail.setURL(user.displayAvatarURL())
+            )
+        ),
+    })));
   }
 
   /**
