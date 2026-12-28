@@ -14,7 +14,12 @@ import {
   User,
 } from "discord.js";
 import type Database from "./data/postgres.ts";
-import { CardColor, cardMessage, createCard } from "./card.ts";
+import {
+  CardColor,
+  cardMessage,
+  createCard,
+  ephemeralCardMessage,
+} from "./card.ts";
 
 type FetchSpriteType = {
   back_default: string;
@@ -113,6 +118,36 @@ export default class Util {
     for (const [, role] of member.roles.cache) {
       if (await db.isMod(role)) return true;
     }
+    return false;
+  }
+
+  /**
+   * Defers the reply of a command that only mods may use. Anyone else gets a
+   * denial that only they can see. This has to be decided before deferring,
+   * because a deferred reply can't change its visibility any more.
+   *
+   * @param interaction The command, not yet deferred or answered.
+   * @param db The database holding the moderator allowlist.
+   * @param lang The localized strings of the guild.
+   * @param command The command name, which starts the keys of its strings.
+   * @returns True when the user is a mod and the reply is deferred.
+   */
+  static async deferForModerator(
+    interaction: ChatInputCommandInteraction,
+    db: Pick<Database, "isMod">,
+    lang: { obj: { [key: string]: string } },
+    command: "explore" | "lightning" | "reveal",
+  ): Promise<boolean> {
+    const member = interaction.member as GuildMember | null;
+    if (await Util.isModerator(member, db)) {
+      await interaction.deferReply(); // PokeBot is thinking
+      return true;
+    }
+    await interaction.reply(ephemeralCardMessage(createCard(lang, {
+      title: lang.obj[`${command}_no_mod_title`],
+      description: lang.obj[`${command}_no_mod_description`],
+      color: CardColor.Error,
+    })));
     return false;
   }
 
