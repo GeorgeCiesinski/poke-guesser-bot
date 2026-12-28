@@ -16,6 +16,7 @@ import {
   User,
 } from "discord.js";
 import type Database from "./data/postgres.ts";
+import { CardColor, cardMessage, createCard } from "./card.ts";
 
 type FetchSpriteType = {
   back_default: string;
@@ -313,12 +314,13 @@ export default class Util {
   }
 
   /**
-   * Edits a deferred slash-command reply with a localized Poke Guesser embed.
+   * Edits a deferred slash-command reply with a localized Poke Guesser card.
    *
    * @param interaction The command interaction whose reply should be edited.
-   * @param title The embed title.
-   * @param description The embed body text.
-   * @param language Localized strings used for shared embed chrome.
+   * @param title The card title.
+   * @param description The card body text.
+   * @param language Localized strings used for the card's credits line.
+   * @param color The card's accent color.
    * @returns The edited Discord message.
    */
   static async editReply(
@@ -326,10 +328,11 @@ export default class Util {
     title: string,
     description: string,
     language: { code: string; obj: { [key: string]: string } },
+    color: number = CardColor.Brand,
   ): Promise<Message<boolean>> {
-    return await interaction.editReply({
-      embeds: [Util.returnEmbed(title, description, language).embed],
-    });
+    return await interaction.editReply(
+      cardMessage(createCard(language, { title, description, color })),
+    );
   }
 
   /**

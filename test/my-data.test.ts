@@ -3,9 +3,10 @@
  * the JSON export, the delete confirmation flow, and the empty case.
  */
 import { assert, assertEquals } from "@std/assert";
-import type {
-  AttachmentBuilder,
-  ChatInputCommandInteraction,
+import {
+  type AttachmentBuilder,
+  type ChatInputCommandInteraction,
+  ComponentType,
 } from "discord.js";
 import type Database from "../src/data/postgres.ts";
 import MyData, {
@@ -14,6 +15,7 @@ import MyData, {
   LOG_CHANNEL_ENV,
 } from "../src/myData.ts";
 import {
+  componentsFromPayload,
   createDb,
   createInteraction,
   embedJsonFromPayload,
@@ -175,7 +177,11 @@ for (const subcommand of ["download", "delete"]) {
       enLanguage.obj.my_data_nothing_stored_title,
     );
     assertEquals(payload.files, undefined);
-    assertEquals(payload.components, undefined);
+    assert(
+      !componentsFromPayload(payload).some((c) =>
+        c.type === ComponentType.Button
+      ),
+    );
     assertEquals(deleted, false);
   });
 }

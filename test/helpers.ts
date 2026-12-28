@@ -2,7 +2,7 @@
  * Shared test doubles for Discord interactions, Sequelize-style rows, and
  * localized embed assertions used by command-handler tests.
  */
-import { PermissionsBitField } from "discord.js";
+import { ComponentType, PermissionsBitField } from "discord.js";
 import enUS from "../src/languages/en_US.json" with { type: "json" };
 
 // Records a fake Discord interaction method call. `T` is the argument type for
@@ -178,7 +178,35 @@ export function getLastCall(interaction: { calls: Call[] }, name: string) {
   return interaction.calls.filter((call) => call.name === name).at(-1);
 }
 
+type ComponentJson = {
+  type: number;
+  content?: string;
+  components?: ComponentJson[];
+  [key: string]: unknown;
+};
+
+// Returns the JSON of every component in a payload, including nested ones.
+export function componentsFromPayload(payload: unknown): ComponentJson[] {
+  const flatten = (component: ComponentJson): ComponentJson[] => [
+    component,
+    ...(component.components ?? []).flatMap(flatten),
+  ];
+  return ((payload as { components?: { toJSON(): unknown }[] }).components ??
+    []).flatMap((c) => flatten(c.toJSON() as ComponentJson));
+}
+
+// Reads title and description from an embed or a Components V2 card, whose
+// first text is the heading and whose last text is the credits line.
 export function embedJsonFromPayload(payload: unknown) {
+  if (!(payload as { embeds?: unknown[] }).embeds) {
+    const texts = componentsFromPayload(payload)
+      .filter((c) => c.type === ComponentType.TextDisplay)
+      .map((c) => c.content ?? "");
+    return {
+      title: texts[0].replace(/^## /, ""),
+      description: texts.slice(1, -1).join("\n"),
+    } as Record<string, unknown>;
+  }
   const embed = (payload as { embeds: { toJSON(): unknown }[] }).embeds[0];
   return embed.toJSON() as Record<string, unknown>;
 }
