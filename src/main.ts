@@ -17,7 +17,7 @@ import {
 } from "discord.js";
 import Commands from "./commands.ts";
 import Language from "./language.ts";
-import Util from "./util.ts";
+import { CardColor, createCard, ephemeralCardMessage } from "./card.ts";
 import Database from "./data/postgres.ts";
 import { syncCommands } from "./commandSync.ts";
 
@@ -75,16 +75,11 @@ async function reportInteractionError(interaction: Interaction) {
     const lang = interaction.guildId
       ? await Language.getLanguage(interaction.guildId, db)
       : await Language.getLanguageByCode();
-    const payload = {
-      embeds: [
-        Util.returnEmbed(
-          lang.obj["unexpected_error_title"],
-          lang.obj["unexpected_error_description"],
-          lang,
-        ).embed,
-      ],
-      flags: MessageFlags.Ephemeral as const,
-    };
+    const payload = ephemeralCardMessage(createCard(lang, {
+      title: lang.obj["unexpected_error_title"],
+      description: lang.obj["unexpected_error_description"],
+      color: CardColor.Error,
+    }));
     if (interaction.deferred || interaction.replied) {
       await interaction.followUp(payload);
     } else {
@@ -154,16 +149,11 @@ async function handleInteraction(interaction: Interaction) {
         }
       } else {
         const lang = await Language.getLanguage(interaction.guildId, db);
-        await interaction.reply({
-          embeds: [
-            Util.returnEmbed(
-              lang.obj["channel_forbidden_error_title"],
-              lang.obj["channel_forbidden_error_description"],
-              lang,
-            ).embed,
-          ],
-          flags: MessageFlags.Ephemeral,
-        });
+        await interaction.reply(ephemeralCardMessage(createCard(lang, {
+          title: lang.obj["channel_forbidden_error_title"],
+          description: lang.obj["channel_forbidden_error_description"],
+          color: CardColor.Error,
+        })));
       }
     } else {
       await interaction.reply({

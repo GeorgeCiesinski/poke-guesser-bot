@@ -342,7 +342,7 @@ Deno.test("Util.findUser fetches Discord users", async () => {
   assertStrictEquals(await Util.findUser(interaction as never, "user-1"), user);
 });
 
-Deno.test("Util.editReply sends themed embeds", async () => {
+Deno.test("Util.editReply sends themed cards", async () => {
   const interaction = createInteraction();
 
   await Util.editReply(
