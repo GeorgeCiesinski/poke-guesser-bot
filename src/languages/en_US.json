@@ -107,6 +107,7 @@
   "mod_score_unset_not_set": "You cannot unset the score, because it's not set",
   "mod_no_mod_title": "Not a Mod!",
   "mod_no_mod_description": "You need to be a Mod to execute that command!",
+  "mod_score_amount_too_low": "The amount must be at least {min}.",
   "mod_score_add_title_success": "Score Added!",
   "mod_score_add_description_success": "Score added successfully!",
   "mod_score_add_title_failed": "Adding Score failed!",
