@@ -27,7 +27,7 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
 };
 
 /** The help cards of the `/settings` subcommand groups. */
-const SETTINGS_HELP_TOPICS: Record<string, HelpTopic | undefined> = {
+export const SETTINGS_HELP_TOPICS: Record<string, HelpTopic | undefined> = {
   mods: {
     title: "settings_mods_help",
     groups: [{
@@ -81,7 +81,7 @@ const SETTINGS_HELP_TOPICS: Record<string, HelpTopic | undefined> = {
 };
 
 /** The card of `/settings help`: every group plus the general commands. */
-const ALL_SETTINGS_HELP: HelpTopic = {
+export const ALL_SETTINGS_HELP: HelpTopic = {
   title: "settings_help",
   groups: [
     ...Object.values(SETTINGS_HELP_TOPICS).flatMap((topic) =>
