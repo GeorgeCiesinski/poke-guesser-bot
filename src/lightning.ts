@@ -3,17 +3,13 @@
  * after each successful catch until the configured loop count is exhausted.
  */
 import {
-  ActionRowBuilder,
-  AttachmentBuilder,
-  ButtonBuilder,
-  ButtonStyle,
   ChatInputCommandInteraction,
-  EmbedBuilder,
   GuildMember,
   ModalSubmitInteraction,
   SlashCommandBuilder,
 } from "discord.js";
 import Database from "./data/postgres.ts";
+import { encounterMessage } from "./encounterCard.ts";
 import Language from "./language.ts";
 import { CardColor } from "./card.ts";
 import Util from "./util.ts";
@@ -211,34 +207,7 @@ export default class Lightning {
       interaction.channelId!,
       officialArtUrl,
     );
-    const returnedEmbed: {
-      embed: EmbedBuilder;
-      attachment: AttachmentBuilder | null;
-    } = Util.returnEmbed(
-      lang.obj["explore_wild_pokemon_appeared_title"],
-      lang.obj["explore_wild_pokemon_appeared_description"],
-      lang,
-      0x00ae86,
-      spriteUrl,
-    );
-    const actionRow = new ActionRowBuilder<ButtonBuilder>().setComponents(
-      new ButtonBuilder()
-        .setCustomId("catchBtn")
-        .setLabel(lang.obj["catch_this_pokemon"])
-        .setStyle(ButtonStyle.Primary),
-    );
-    if (returnedEmbed.attachment == null) {
-      await interaction.followUp({
-        embeds: [returnedEmbed.embed],
-        components: [actionRow],
-      });
-    } else {
-      await interaction.followUp({
-        embeds: [returnedEmbed.embed],
-        files: [returnedEmbed.attachment],
-        components: [actionRow],
-      });
-    }
+    await interaction.followUp(encounterMessage(lang, spriteUrl));
     await db.setLastExplore(
       interaction.guildId!,
       interaction.channelId!,

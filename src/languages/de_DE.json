@@ -155,6 +155,7 @@
   "explore_no_mod_description": "Du musst Mod sein um `/explore` ausführen zu können",
   "explore_wild_pokemon_appeared_title": "Ein wildes POKÉMON ist erschienen!",
   "explore_wild_pokemon_appeared_description": "Klicke oder tippe `Fange dieses Pokémon!` und dann gib in dem Modal den korrekten Pokémonnamen ein um das Pokémon zu fangen!",
+  "explore_pokemon_caught_by": "<catcher> hat dieses Pokémon gefangen!",
   "explore_fetch_names_failed_title": "Namen laden fehlgeschlagen",
   "explore_fetch_names_failed_description": "Das Laden der Pokémonnamen ist fehlgeschlagen!",
   "reveal_no_mod_title": "Kein Mod",
