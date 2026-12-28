@@ -39,6 +39,8 @@ Admins can manage server settings with `/settings`, including:
 - preferred bot language
 - username display format
 
+`/settings show` displays all of them at once.
+
 If no channels are configured, the bot can listen and reply in every channel. Once channels are configured, commands are only allowed in those channels.
 
 ### Leaderboard And Scores

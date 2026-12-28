@@ -10,11 +10,13 @@ import {
   PermissionFlagsBits,
   PermissionsBitField,
   Role,
+  SeparatorBuilder,
   SlashCommandBuilder,
 } from "discord.js";
+import type { Model } from "sequelize";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
-import { CardColor } from "./card.ts";
+import { CardColor, cardMessage, createCard, text } from "./card.ts";
 import { helpMessage, type HelpTopic } from "./help.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
@@ -97,6 +99,28 @@ const ALL_SETTINGS_HELP: HelpTopic = {
     },
   ],
 };
+
+/**
+ * Maximum length of the mod and the channel list in `/settings show`. Discord
+ * allows 4000 characters for the whole message.
+ */
+const MAX_LIST_LENGTH = 1500;
+
+/**
+ * Joins mentions up to {@link MAX_LIST_LENGTH}. If some don't fit, their number
+ * and the command that lists them are added.
+ */
+function joinWithinLimit(mentions: string[], command: string): string {
+  let list = "";
+  for (const [i, mention] of mentions.entries()) {
+    const next = i === 0 ? mention : `${list}, ${mention}`;
+    if (next.length > MAX_LIST_LENGTH) {
+      return `${list}\n-# +${mentions.length - i} · \`${command}\``;
+    }
+    list = next;
+  }
+  return list;
+}
 
 export default class Settings {
   /**
@@ -283,6 +307,12 @@ export default class Settings {
         break;
       }
       case "show": {
+        if (!subcommandgroup) { // /settings show
+          await interaction.editReply(
+            await Settings.overview(interaction.guildId!, db, lang),
+          );
+          break;
+        }
         let title = "";
         let description = "";
         switch (subcommandgroup) {
@@ -290,12 +320,9 @@ export default class Settings {
             title = lang.obj["settings_mods_show_title"];
             const mods = await db.listMods(interaction.guildId!);
             for (let i = 0; i < mods.length; i++) {
-              // Discord mention syntax differs for users and roles.
-              description += `<@${
-                mods[i].getDataValue("isUser")
-                  ? mods[i].getDataValue("mentionableId")
-                  : "&" + mods[i].get("mentionableId")
-              }> (${mods[i].get("mentionableId")})\n`;
+              description += `${Settings.mentionMod(mods[i])} (${
+                mods[i].get("mentionableId")
+              })\n`;
             }
             if (description.length < 20) {
               description = lang.obj["settings_mods_show_none"];
@@ -547,6 +574,65 @@ export default class Settings {
       }
     }
     // returnEmbed(title, message, image=null);
+  }
+
+  /** Mentions a mod entry; the syntax differs for users and roles. */
+  private static mentionMod(mod: Model): string {
+    const id = mod.getDataValue("mentionableId");
+    return mod.getDataValue("isUser") ? `<@${id}>` : `<@&${id}>`;
+  }
+
+  /**
+   * Builds the card of `/settings show` with every setting of a guild.
+   */
+  private static async overview(
+    guildId: string,
+    db: Database,
+    lang: { obj: { [key: string]: string } },
+  ) {
+    const [mods, channels, language, usernameMode] = await Promise.all([
+      db.listMods(guildId),
+      db.listChannels(guildId),
+      db.getLanguageCode(guildId),
+      db.getUsernameMode(guildId),
+    ]);
+    const sections = [
+      [
+        "🛡️",
+        "settings_mods_show_title",
+        joinWithinLimit(mods.map(Settings.mentionMod), "/settings mods show") ||
+        lang.obj["settings_mods_show_none"],
+      ],
+      [
+        "💬",
+        "settings_channels_show_title",
+        joinWithinLimit(
+          channels.map((channel) => `<#${channel.getDataValue("channelId")}>`),
+          "/settings channels show",
+        ) || lang.obj["settings_channels_show_none"],
+      ],
+      ["🌐", "settings_language_show_title", language],
+      [
+        "👤",
+        "settings_username_show_title",
+        Util.translateUsernameModeId(
+          usernameMode?.getDataValue("mode"),
+          lang.obj,
+        ),
+      ],
+    ];
+    return cardMessage(createCard(lang, {
+      title: lang.obj["settings_show_title"],
+      extend: (container) => {
+        for (const [emoji, title, value] of sections) {
+          container
+            .addSeparatorComponents(new SeparatorBuilder())
+            .addTextDisplayComponents(
+              text(`### ${emoji} ${lang.obj[title]}\n${value}`),
+            );
+        }
+      },
+    }));
   }
 
   /**
@@ -937,6 +1023,17 @@ export default class Settings {
                 de: deLocalizations.settings_username_help_description,
               })
           )
+      )
+      .addSubcommand((subcommand) =>
+        subcommand
+          .setName(enLocalizations.settings_show_name)
+          .setNameLocalizations({
+            de: deLocalizations.settings_show_name,
+          })
+          .setDescription(enLocalizations.settings_show_description)
+          .setDescriptionLocalizations({
+            de: deLocalizations.settings_show_description,
+          })
       )
       .addSubcommand((subcommand) =>
         subcommand

@@ -159,6 +159,7 @@ Deno.test("Settings command registers admin setting groups and root subcommands"
     assert(group.name_localizations?.de);
   }
 
+  assert(optionByName(settings, "show"));
   assert(optionByName(settings, "reset"));
   assert(optionByName(settings, "help"));
 });

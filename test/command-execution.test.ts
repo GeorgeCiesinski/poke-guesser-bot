@@ -586,6 +586,52 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
   assertMatch(String(invalidEmbed.title), /invalid|error/i);
 });
 
+Deno.test("Settings.settings shows all settings at once", async () => {
+  const show = async (count: number) => {
+    const interaction = createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommand: "show",
+    });
+    const ids = Array.from(
+      { length: count },
+      (_, i) => `${10n ** 18n + BigInt(i)}`,
+    );
+    await Settings.settings(
+      asChatInput(interaction),
+      asDb(createDb({
+        listMods: () =>
+          Promise.resolve(
+            ids.map((mentionableId, i) =>
+              modelRow({ mentionableId, isUser: i % 2 === 0 })
+            ),
+          ),
+        listChannels: () =>
+          Promise.resolve(ids.map((channelId) => modelRow({ channelId }))),
+        getUsernameMode: () => Promise.resolve(modelRow({ mode: 1 })),
+      })),
+    );
+    return componentsFromPayload(getLastCall(interaction, "editReply")?.args[0])
+      .flatMap((c) => c.content ?? []);
+  };
+
+  const [title, mods, channels, language, username] = await show(2);
+  assertMatch(title, /Current Settings/);
+  assertMatch(mods, /<@1000000000000000000>, <@&1000000000000000001>$/);
+  assertMatch(channels, /<#1000000000000000000>, <#1000000000000000001>$/);
+  assertMatch(language, /en_US/);
+  assertMatch(username, /Nickname if exists -> Username/);
+
+  const empty = await show(0);
+  assertMatch(empty[1], /None/);
+  assertMatch(empty[2], /None/);
+
+  const many = await show(300);
+  assertMatch(many[1], /\+\d+ · `\/settings mods show`$/);
+  assertMatch(many[2], /\+\d+ · `\/settings channels show`$/);
+  assertEquals(many.join("").length <= 4000, true);
+});
+
 Deno.test("Settings.settings groups the help of its subcommands", async () => {
   const sections = {
     mods: ["mods"],

@@ -123,6 +123,8 @@
   "settings_username_show_description": "Zeigt das Format, in dem Nutzernamen außerhalb von @Erwähnungen angezeigt werden, an",
   "settings_username_help_name": "hilfe",
   "settings_username_help_description": "Zeigt Hilfe für die Unterbefehle von /einstellungen nutzername an",
+  "settings_show_name": "anzeigen",
+  "settings_show_description": "Zeigt alle aktuellen Einstellungen an",
   "settings_reset_name": "zurücksetzen",
   "settings_reset_description": "Setzt alle aktuellen Einstellungen zurück",
   "settings_help_name": "hilfe",
