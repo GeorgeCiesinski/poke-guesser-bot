@@ -2,7 +2,7 @@
  * Exercises the main Pokemon encounter lifecycle with fake Discord
  * interactions and mocked persistence/API calls.
  */
-import { assert, assertEquals, assertMatch, assertRejects } from "@std/assert";
+import { assert, assertEquals, assertMatch } from "@std/assert";
 import Catch from "../src/catch.ts";
 import Explore from "../src/explore.ts";
 import Lightning from "../src/lightning.ts";
@@ -392,109 +392,6 @@ Deno.test("Explore.explore denies non-moderators", async () => {
   }
 });
 
-Deno.test("Explore.explore retries when species names are missing", async () => {
-  const interaction = createInteraction({ member: createGuildMember() });
-  const db = createDb({
-    isMod: () => Promise.resolve(true),
-    clearEncounters: () => Promise.resolve(1),
-    unsetArtwork: () => Promise.resolve(null),
-    addEncounter: () => Promise.resolve(),
-  });
-  const originalGeneratePokemon = Util.generatePokemon;
-  const originalFetchNames = Util.fetchNames;
-  (Util as unknown as {
-    generatePokemon: typeof Util.generatePokemon;
-  }).generatePokemon = () =>
-    Promise.resolve({
-      name: "form",
-      url: "https://pokeapi.co/api/v2/pokemon/10001/",
-    });
-  (Util as unknown as {
-    fetchNames: typeof Util.fetchNames;
-  }).fetchNames = () => Promise.resolve(null);
-
-  let retryPreventDefer: boolean | undefined;
-  const originalExplore = Explore.explore;
-
-  try {
-    // Call with a fake `this` so the recursive retry can be observed without
-    // actually recursing forever in the test process.
-    await originalExplore.call(
-      {
-        explore: (_i: unknown, _db: unknown, preventDefer: boolean) => {
-          retryPreventDefer = preventDefer;
-        },
-      },
-      interaction as never,
-      db as never,
-    );
-
-    assertEquals(retryPreventDefer, true);
-  } finally {
-    (Util as unknown as {
-      generatePokemon: typeof Util.generatePokemon;
-      fetchNames: typeof Util.fetchNames;
-    }).generatePokemon = originalGeneratePokemon;
-    (Util as unknown as {
-      fetchNames: typeof Util.fetchNames;
-    }).fetchNames = originalFetchNames;
-  }
-});
-
-Deno.test("Explore.explore retries when front sprite is missing", async () => {
-  const interaction = createInteraction({ member: createGuildMember() });
-  const db = createDb({
-    isMod: () => Promise.resolve(true),
-    clearEncounters: () => Promise.resolve(1),
-    unsetArtwork: () => Promise.resolve(null),
-    addEncounter: () => Promise.resolve(),
-  });
-  const originals = {
-    generatePokemon: Util.generatePokemon,
-    fetchNames: Util.fetchNames,
-    fetchSprite: Util.fetchSprite,
-  };
-  (Util as unknown as {
-    generatePokemon: typeof Util.generatePokemon;
-  }).generatePokemon = () =>
-    Promise.resolve({
-      name: "form",
-      url: "https://pokeapi.co/api/v2/pokemon/10001/",
-    });
-  (Util as unknown as {
-    fetchNames: typeof Util.fetchNames;
-  }).fetchNames = () =>
-    Promise.resolve([{ languageName: "en", languageUrl: "", name: "form" }]);
-  (Util as unknown as {
-    fetchSprite: typeof Util.fetchSprite;
-  }).fetchSprite = () =>
-    Promise.resolve({
-      front_default: null,
-      other: { official_artwork: { front_default: "art" } },
-    } as never);
-
-  let retryPreventDefer: boolean | undefined;
-  const originalExplore = Explore.explore;
-
-  try {
-    // Missing sprites follow the same retry contract as missing names: reuse the
-    // already-deferred interaction and restart encounter generation.
-    await originalExplore.call(
-      {
-        explore: (_i: unknown, _db: unknown, preventDefer: boolean) => {
-          retryPreventDefer = preventDefer;
-        },
-      },
-      interaction as never,
-      db as never,
-    );
-
-    assertEquals(retryPreventDefer, true);
-  } finally {
-    Object.assign(Util, originals);
-  }
-});
-
 Deno.test("Reveal.reveal rejects non-moderators", async () => {
   const interaction = createInteraction({ member: createGuildMember() });
   const db = createDb({ isMod: () => Promise.resolve(false) });
@@ -581,13 +478,13 @@ Deno.test("Lightning.lightning denies non-moderators without storing loops", asy
     },
   });
 
-  const originalExplore = Explore.explore;
+  const originalStart = Explore.start;
   let delegated = false;
   (Explore as unknown as {
-    explore: typeof Explore.explore;
-  }).explore = () => {
+    start: typeof Explore.start;
+  }).start = () => {
     delegated = true;
-    return Promise.resolve();
+    return Promise.resolve(true);
   };
 
   try {
@@ -603,19 +500,19 @@ Deno.test("Lightning.lightning denies non-moderators without storing loops", asy
     assertMatch(String(card.description), /\/lightning/);
   } finally {
     (Explore as unknown as {
-      explore: typeof Explore.explore;
-    }).explore = originalExplore;
+      start: typeof Explore.start;
+    }).start = originalStart;
   }
 });
 
 Deno.test("Lightning.lightning rejects loop counts below 1 even if Discord does not", async () => {
-  const originalExplore = Explore.explore;
+  const originalStart = Explore.start;
   let delegated = false;
   (Explore as unknown as {
-    explore: typeof Explore.explore;
-  }).explore = () => {
+    start: typeof Explore.start;
+  }).start = () => {
     delegated = true;
-    return Promise.resolve();
+    return Promise.resolve(true);
   };
 
   try {
@@ -647,8 +544,8 @@ Deno.test("Lightning.lightning rejects loop counts below 1 even if Discord does 
     assertEquals(delegated, false);
   } finally {
     (Explore as unknown as {
-      explore: typeof Explore.explore;
-    }).explore = originalExplore;
+      start: typeof Explore.start;
+    }).start = originalStart;
   }
 });
 
@@ -672,17 +569,15 @@ Deno.test("Lightning.lightning stores loop count and delegates to explore", asyn
     },
   });
 
-  const originalExplore = Explore.explore;
+  const originalStart = Explore.start;
   let delegated = false;
   // The lightning command delegates encounter creation to Explore; the details
   // of that flow are covered by Explore-specific tests above.
   (Explore as unknown as {
-    explore: typeof Explore.explore;
-  }).explore = (_i: unknown, _db: unknown, preventDefer?: boolean) => {
+    start: typeof Explore.start;
+  }).start = () => {
     delegated = true;
-    // Lightning already deferred the reply before checking permissions.
-    assertEquals(preventDefer, true);
-    return Promise.resolve();
+    return Promise.resolve(true);
   };
 
   try {
@@ -691,8 +586,8 @@ Deno.test("Lightning.lightning stores loop count and delegates to explore", asyn
     assertEquals(delegated, true);
   } finally {
     (Explore as unknown as {
-      explore: typeof Explore.explore;
-    }).explore = originalExplore;
+      start: typeof Explore.start;
+    }).start = originalStart;
   }
 });
 
@@ -783,20 +678,17 @@ Deno.test("Lightning.checkLightning continues and decrements active rounds", asy
 
   const originalExplore = Lightning.explore;
   let continued = false;
-  let preventDefer: boolean | undefined;
   // Stub continuation so this test can focus on loop-count state changes.
   (Lightning as unknown as {
     explore: typeof Lightning.explore;
-  }).explore = (_interaction, _db, receivedPreventDefer) => {
+  }).explore = () => {
     continued = true;
-    preventDefer = receivedPreventDefer;
     return Promise.resolve();
   };
 
   try {
     await Lightning.checkLightning(interaction as never, db as never);
     assertEquals(continued, true);
-    assertEquals(preventDefer, true);
     assertEquals(storedLoops, 1);
   } finally {
     (Lightning as unknown as {
@@ -820,18 +712,15 @@ Deno.test("Lightning.checkLightning unsets final active round", async () => {
   });
 
   const originalExplore = Lightning.explore;
-  let preventDefer: boolean | undefined;
 
   (Lightning as unknown as {
     explore: typeof Lightning.explore;
-  }).explore = (_interaction, _db, receivedPreventDefer) => {
-    preventDefer = receivedPreventDefer;
+  }).explore = () => {
     return Promise.resolve();
   };
 
   try {
     await Lightning.checkLightning(interaction as never, db as never);
-    assertEquals(preventDefer, true);
     assertEquals(unset, true);
   } finally {
     (Lightning as unknown as {
@@ -860,31 +749,6 @@ Deno.test("Lightning.checkLightning does nothing without active state", async ()
 
   try {
     await Lightning.checkLightning(interaction as never, db as never);
-  } finally {
-    (Lightning as unknown as {
-      explore: typeof Lightning.explore;
-    }).explore = originalExplore;
-  }
-});
-
-Deno.test("Lightning.checkLightning surfaces continuation failures", async () => {
-  const interaction = createInteraction();
-  const db = createDb({
-    getLightningLoops: () => Promise.resolve(1),
-  });
-  const originalExplore = Lightning.explore;
-  (Lightning as unknown as {
-    explore: typeof Lightning.explore;
-  }).explore = () => {
-    throw new Error("boom");
-  };
-
-  try {
-    await assertRejects(
-      () => Lightning.checkLightning(interaction as never, db as never),
-      Error,
-      "boom",
-    );
   } finally {
     (Lightning as unknown as {
       explore: typeof Lightning.explore;

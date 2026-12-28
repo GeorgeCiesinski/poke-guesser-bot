@@ -175,6 +175,9 @@ export default class Util {
     return mentionable instanceof Role;
   }
 
+  /** How long to wait for a PokeAPI response. */
+  private static readonly POKEAPI_TIMEOUT_MS = 5000;
+
   /** How long the PokeAPI Pokemon list is reused before it is fetched again. */
   private static readonly POKEMON_LIST_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -208,6 +211,7 @@ export default class Util {
       // Pokemon are included without changing the code.
       const res: Response = await fetch(
         "https://pokeapi.co/api/v2/pokemon/?limit=2000",
+        { signal: AbortSignal.timeout(Util.POKEAPI_TIMEOUT_MS) },
       );
       if (!res.ok) {
         throw new Error(`PokeAPI Pokemon list request failed: ${res.status}`);
@@ -233,7 +237,9 @@ export default class Util {
    * @returns The subset of the Pokemon sprite payload used by the bot.
    */
   static async fetchSprite(url: string): Promise<FetchSpriteType> {
-    const res: Response = await fetch(url);
+    const res: Response = await fetch(url, {
+      signal: AbortSignal.timeout(Util.POKEAPI_TIMEOUT_MS),
+    });
     if (!res.ok) {
       throw new Error(`PokeAPI sprite request failed: ${res.status} ${url}`);
     }
@@ -280,6 +286,7 @@ export default class Util {
     try {
       const res = await fetch(
         `https://pokeapi.co/api/v2/pokemon-species/${nameOrId}/`,
+        { signal: AbortSignal.timeout(Util.POKEAPI_TIMEOUT_MS) },
       );
       if (!res.ok) return null;
       const json = await res.json();
