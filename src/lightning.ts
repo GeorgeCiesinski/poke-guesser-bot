@@ -8,9 +8,9 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import Database from "./data/postgres.ts";
-import { encounterMessage } from "./encounterCard.ts";
+import { startEncounter } from "./encounter.ts";
 import Language from "./language.ts";
-import { CardColor } from "./card.ts";
+import { CardColor, cardMessage, createCard } from "./card.ts";
 import Util from "./util.ts";
 import Explore from "./explore.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
@@ -64,7 +64,12 @@ export default class Lightning {
       interaction.channelId!,
       remainingLoops,
     );
-    await Explore.explore(interaction, db, true);
+    if (!(await Explore.start(interaction, db, lang))) {
+      await db.unsetLightningLoops(
+        interaction.guildId!,
+        interaction.channelId!,
+      );
+    }
   }
 
   /**
@@ -89,7 +94,13 @@ export default class Lightning {
 
       // Generate the next encounter before decrementing so the stored loop count
       // tracks the number of follow-up encounters still available.
-      await Lightning.explore(interaction, db, true);
+      try {
+        await Lightning.explore(interaction, db);
+      } catch (err) {
+        console.error("Ending the lightning round after an error:", err);
+        await Lightning.abort(interaction, db);
+        return;
+      }
 
       loops -= 1;
       if (loops > 0) {
@@ -118,84 +129,35 @@ export default class Lightning {
   /**
    * Posts a lightning encounter without rechecking moderator permissions.
    *
-   * @param interaction The command or modal interaction to reply from.
+   * @param interaction The deferred command or modal interaction.
    * @param db The database used to store encounter names and artwork.
-   * @param preventDefer Set true when the interaction was already deferred.
    * @returns A promise that resolves after the encounter follow-up is sent.
    */
   static async explore(
     interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
     db: Database,
-    preventDefer: boolean = false,
   ) {
-    if (!preventDefer) await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
-    console.log("Generating a new Pokemon");
-    await db.clearEncounters(interaction.guildId!, interaction.channelId!);
-    await db.unsetArtwork(interaction.guildId!, interaction.channelId!);
-    const pokemon = await Util.generatePokemon();
-    // Store the numeric PokeAPI id as an acceptable guess in addition to all
-    // localized species names fetched below.
-    await db.addEncounter(
-      interaction.guildId!,
-      interaction.channelId!,
-      pokemon.url.replace(/.+\/(\d+)\//g, "$1"),
-      "id",
+    await startEncounter(
+      interaction,
+      db,
+      lang,
+      (message) => interaction.followUp(message),
     );
-    const names = await Util.fetchNames(
-      pokemon.url.replace(/.+\/(\d+)\//g, "$1"),
-    );
-    if (!names) {
-      console.log(
-        `Warning: 404 Not Found for pokemon ${
-          pokemon.url.replace(
-            /.+\/(\d+)\//g,
-            "$1",
-          )
-        }. Fetching new pokemon.`,
-      );
-      // Some random PokeAPI resources are forms without species names; retry
-      // using the already-deferred interaction.
-      await this.explore(interaction, db, true);
-      return;
-    }
-    for (const name of names) {
-      console.log(
-        `Guild: ${interaction.guildId}, Channel: ${interaction.channelId}, Name: ${name.name}, Language: ${name.languageName}`,
-      );
-      await db.addEncounter(
-        interaction.guildId!,
-        interaction.channelId!,
-        name.name,
-        name.languageName,
-      );
-    }
-    // Gets sprite url for the reply to the command with the newly generated pokemon
-    const sprites = await Util.fetchSprite(pokemon.url);
-    const spriteUrl = sprites.front_default;
-    if (!spriteUrl) {
-      console.log(
-        `Warning: front_default sprite for ${pokemon.name} is null. Fetching new pokemon.`,
-      );
-      // Encounters need an image for the guessing prompt, so retry when a
-      // randomly selected resource lacks a front sprite.
-      await this.explore(interaction, db, true);
-      return;
-    }
-    const officialArtUrl = sprites.other.official_artwork.front_default;
-    console.log(spriteUrl);
-    console.log(officialArtUrl);
-    await db.setArtwork(
-      interaction.guildId!,
-      interaction.channelId!,
-      officialArtUrl,
-    );
-    await interaction.followUp(encounterMessage(lang, spriteUrl));
-    await db.setLastExplore(
-      interaction.guildId!,
-      interaction.channelId!,
-      Date.now(),
-    );
+  }
+
+  /** Ends a round that can't continue and tells the players in the channel. */
+  private static async abort(
+    interaction: ChatInputCommandInteraction | ModalSubmitInteraction,
+    db: Database,
+  ) {
+    await db.unsetLightningLoops(interaction.guildId!, interaction.channelId!);
+    const lang = await Language.getLanguage(interaction.guildId!, db);
+    await interaction.followUp(cardMessage(createCard(lang, {
+      title: lang.obj["lightning_aborted_title"],
+      description: lang.obj["lightning_aborted_description"],
+      color: CardColor.Error,
+    })));
   }
 
   /**

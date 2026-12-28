@@ -4,7 +4,8 @@
  */
 import { ChatInputCommandInteraction, SlashCommandBuilder } from "discord.js";
 import Database from "./data/postgres.ts";
-import { encounterMessage } from "./encounterCard.ts";
+import { CardColor } from "./card.ts";
+import { PokemonUnavailableError, startEncounter } from "./encounter.ts";
 import Language from "./language.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
@@ -20,86 +21,45 @@ export default class Explore {
    *
    * @param interaction The Discord slash-command interaction.
    * @param db The database used to store encounter names and artwork.
-   * @param preventDefer Set true when called recursively after the reply was already deferred.
    * @returns A promise that resolves after the encounter reply is sent or denied.
    */
-  static async explore(
+  static async explore(interaction: ChatInputCommandInteraction, db: Database) {
+    const lang = await Language.getLanguage(interaction.guildId!, db);
+    if (await Util.deferForModerator(interaction, db, lang, "explore")) {
+      await Explore.start(interaction, db, lang);
+    }
+  }
+
+  /**
+   * Answers a deferred command with a new encounter, or with an error message
+   * when no Pokemon could be loaded.
+   *
+   * @returns True when the encounter was started.
+   */
+  static async start(
     interaction: ChatInputCommandInteraction,
     db: Database,
-    preventDefer: boolean = false,
-  ) {
-    const lang = await Language.getLanguage(interaction.guildId!, db);
-    // Lightning already checked the permission and deferred the reply.
-    if (
-      !preventDefer &&
-      !(await Util.deferForModerator(interaction, db, lang, "explore"))
-    ) return;
-    console.log("Generating a new Pokemon");
-    await db.clearEncounters(interaction.guildId!, interaction.channelId);
-    await db.unsetArtwork(interaction.guildId!, interaction.channelId);
-    const pokemon = await Util.generatePokemon();
-    // Store the numeric PokeAPI id as an acceptable guess in addition to all
-    // localized species names fetched below.
-    await db.addEncounter(
-      interaction.guildId!,
-      interaction.channelId,
-      pokemon.url.replace(/.+\/(\d+)\//g, "$1"),
-      "id",
-    );
-    const names = await Util.fetchNames(
-      pokemon.url.replace(/.+\/(\d+)\//g, "$1"),
-    );
-    if (!names) {
-      console.log(
-        `Warning: 404 Not Found for pokemon ${
-          pokemon.url.replace(
-            /.+\/(\d+)\//g,
-            "$1",
-          )
-        }. Fetching new pokemon.`,
+    lang: { code: string; obj: { [key: string]: string } },
+  ): Promise<boolean> {
+    try {
+      await startEncounter(
+        interaction,
+        db,
+        lang,
+        (message) => interaction.editReply(message),
       );
-      // Some random PokeAPI resources are forms without species names; retry
-      // using the already-deferred interaction.
-      await this.explore(interaction, db, true);
-      return;
+      return true;
+    } catch (err) {
+      if (!(err instanceof PokemonUnavailableError)) throw err;
+      await Util.editReply(
+        interaction,
+        lang.obj["pokemon_unavailable_title"],
+        lang.obj["pokemon_unavailable_description"],
+        lang,
+        CardColor.Error,
+      );
+      return false;
     }
-    for (const name of names) {
-      console.log(
-        `Guild: ${interaction.guildId}, Channel: ${interaction.channelId}, Name: ${name.name}, Language: ${name.languageName}`,
-      );
-      await db.addEncounter(
-        interaction.guildId!,
-        interaction.channelId,
-        name.name,
-        name.languageName,
-      );
-    }
-    // Gets sprite url for the reply to the command with the newly generated pokemon
-    const sprites = await Util.fetchSprite(pokemon.url);
-    const spriteUrl = sprites.front_default;
-    if (!spriteUrl) {
-      console.log(
-        `Warning: front_default sprite for ${pokemon.name} is null. Fetching new pokemon.`,
-      );
-      // Encounters need an image for the guessing prompt, so retry when a
-      // randomly selected resource lacks a front sprite.
-      await this.explore(interaction, db, true);
-      return;
-    }
-    const officialArtUrl = sprites.other.official_artwork.front_default;
-    console.log(spriteUrl);
-    console.log(officialArtUrl);
-    await db.setArtwork(
-      interaction.guildId!,
-      interaction.channelId,
-      officialArtUrl,
-    );
-    await interaction.editReply(encounterMessage(lang, spriteUrl));
-    await db.setLastExplore(
-      interaction.guildId!,
-      interaction.channelId,
-      Date.now(),
-    );
   }
 
   /**
