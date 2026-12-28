@@ -156,6 +156,7 @@ export function createGuildMember(
     id,
     nickname: config.nickname ?? null,
     guild: { id: guildId, ownerId: config.ownerId ?? "owner-1" },
+    displayAvatarURL: () => `https://example.com/avatars/${id}.png`,
     user: {
       id,
       username: config.username ?? id,
