@@ -1,6 +1,6 @@
 /**
  * Loads a guild's configured localization file and exposes it with its language
- * code for command handlers and embed helpers.
+ * code for command handlers and reply cards.
  */
 import Database from "./data/postgres.ts";
 

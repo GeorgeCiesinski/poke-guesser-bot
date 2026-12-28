@@ -1,14 +1,12 @@
 /**
- * Provides shared helpers for Discord embeds, member lookups, PokeAPI access,
+ * Provides shared helpers for replies, member lookups, PokeAPI access,
  * username display rules, and small filesystem checks.
  */
 import {
   APIGuildMember,
   APIRole,
-  AttachmentBuilder,
   BaseInteraction,
   ChatInputCommandInteraction,
-  EmbedBuilder,
   GuildMember,
   Message,
   PermissionsBitField,
@@ -45,52 +43,6 @@ type FetchSpriteType = {
 };
 
 export default class Util {
-  /**
-   * Creates a Poke Guesser themed Discord embed, optionally attaching an image.
-   *
-   * @param title The embed title.
-   * @param description The embed body text.
-   * @param language Localized strings used for shared embed chrome.
-   * @param color The embed accent color.
-   * @param image Optional local path or URL for an image attachment.
-   * @returns The embed and, when an image was supplied, its attachment.
-   */
-  static returnEmbed(
-    title: string,
-    description: string,
-    language: { code: string; obj: { [key: string]: string } },
-    color: number = 0x00ae86,
-    image: string | null = null,
-  ): { embed: EmbedBuilder; attachment: AttachmentBuilder | null } {
-    const embed = new EmbedBuilder()
-      .setTitle(title)
-      .setAuthor({
-        name: language.obj["embed_author_name"],
-        iconURL: language.obj["embed_author_icon_url"],
-        url: language.obj["embed_author_url"],
-      })
-      .setColor(color)
-      .setDescription(description)
-      .setThumbnail(language.obj["embed_thumbnail"])
-      .setFooter({
-        text: language.obj["credits_text"],
-        iconURL: language.obj["credits_icon_url"],
-      });
-    if (image) {
-      const attachment = new AttachmentBuilder(image, { name: "pokemon.png" });
-      embed.setImage("attachment://pokemon.png");
-      return {
-        embed,
-        attachment,
-      };
-    } else {
-      return {
-        embed,
-        attachment: null,
-      };
-    }
-  }
-
   /**
    * Normalizes a Pokemon name to leading-capital display text.
    *

@@ -1,6 +1,6 @@
 /**
  * Shared test doubles for Discord interactions, Sequelize-style rows, and
- * localized embed assertions used by command-handler tests.
+ * card assertions used by command-handler tests.
  */
 import { ComponentType, PermissionsBitField } from "discord.js";
 import enUS from "../src/languages/en_US.json" with { type: "json" };
@@ -196,20 +196,16 @@ export function componentsFromPayload(payload: unknown): ComponentJson[] {
     []).flatMap((c) => flatten(c.toJSON() as ComponentJson));
 }
 
-// Reads title and description from an embed or a Components V2 card, whose
-// first text is the heading and whose last text is the credits line.
-export function embedJsonFromPayload(payload: unknown) {
-  if (!(payload as { embeds?: unknown[] }).embeds) {
-    const texts = componentsFromPayload(payload)
-      .filter((c) => c.type === ComponentType.TextDisplay)
-      .map((c) => c.content ?? "");
-    return {
-      title: texts[0].replace(/^## /, ""),
-      description: texts.slice(1, -1).join("\n"),
-    } as Record<string, unknown>;
-  }
-  const embed = (payload as { embeds: { toJSON(): unknown }[] }).embeds[0];
-  return embed.toJSON() as Record<string, unknown>;
+// Reads title and description from a card, whose first text is the heading and
+// whose last text is the credits line.
+export function cardFromPayload(payload: unknown) {
+  const texts = componentsFromPayload(payload)
+    .filter((c) => c.type === ComponentType.TextDisplay)
+    .map((c) => c.content ?? "");
+  return {
+    title: texts[0].replace(/^## /, ""),
+    description: texts.slice(1, -1).join("\n"),
+  };
 }
 
 export const enLanguage = {

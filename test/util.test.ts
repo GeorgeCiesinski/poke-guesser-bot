@@ -1,6 +1,6 @@
 /**
  * Tests shared utility helpers for permissions, mentionable detection,
- * username formatting, PokeAPI payload mapping, and embed construction.
+ * username formatting, PokeAPI payload mapping, and themed replies.
  */
 import { assertEquals, assertStrictEquals } from "@std/assert";
 import {
@@ -14,10 +14,10 @@ import { CardColor } from "../src/card.ts";
 import Util from "../src/util.ts";
 import { enLanguage, usernameModeLabels } from "./fixtures/language.ts";
 import {
+  cardFromPayload,
   componentsFromPayload,
   createGuildMember as createFakeGuildMember,
   createInteraction,
-  embedJsonFromPayload,
   getLastCall,
 } from "./helpers.ts";
 
@@ -140,31 +140,6 @@ Deno.test("Util.isUser and Util.isRole classify mentionables", () => {
   assertEquals(Util.isRole(role), true);
   assertEquals(Util.isRole(user), false);
   assertEquals(Util.isRole(member), false);
-});
-
-Deno.test("Util.returnEmbed builds themed embeds", () => {
-  const withoutImage = Util.returnEmbed("Title", "Description", enLanguage);
-  const embedData = withoutImage.embed.toJSON();
-
-  assertEquals(embedData.title, "Title");
-  assertEquals(embedData.description, "Description");
-  assertEquals(embedData.color, 0x00ae86);
-  assertEquals(embedData.author?.name, enLanguage.obj.embed_author_name);
-  assertEquals(embedData.footer?.text, enLanguage.obj.credits_text);
-  assertStrictEquals(withoutImage.attachment, null);
-
-  const withImage = Util.returnEmbed(
-    "Caught",
-    "Nice catch",
-    enLanguage,
-    0xff0000,
-    "https://example.com/sprite.png",
-  );
-  const imageEmbed = withImage.embed.toJSON();
-
-  assertEquals(imageEmbed.color, 0xff0000);
-  assertEquals(imageEmbed.image?.url, "attachment://pokemon.png");
-  assertEquals(withImage.attachment?.name, "pokemon.png");
 });
 
 Deno.test("Util.fileExists reports file presence", async () => {
@@ -355,9 +330,9 @@ Deno.test("Util.editReply sends themed cards", async () => {
   );
 
   const payload = getLastCall(interaction, "editReply")?.args[0];
-  const embed = embedJsonFromPayload(payload);
-  assertEquals(embed.title, "Utility Title");
-  assertEquals(embed.description, "Utility body");
+  const card = cardFromPayload(payload);
+  assertEquals(card.title, "Utility Title");
+  assertEquals(card.description, "Utility body");
 });
 
 Deno.test("Util.editReply uses the given status color", async () => {

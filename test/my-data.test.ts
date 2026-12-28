@@ -15,10 +15,10 @@ import MyData, {
   LOG_CHANNEL_ENV,
 } from "../src/myData.ts";
 import {
+  cardFromPayload,
   componentsFromPayload,
   createDb,
   createInteraction,
-  embedJsonFromPayload,
   enLanguage,
   getLastCall,
 } from "./helpers.ts";
@@ -117,10 +117,10 @@ Deno.test("MyData download attaches the user's data as JSON", async () => {
   assertEquals(exported.moderatorEntries, STORED.modEntries);
   assert(!Number.isNaN(Date.parse(exported.exportedAt)));
 
-  const embed = embedJsonFromPayload(payload);
-  assertEquals(embed.title, enLanguage.obj.my_data_download_title);
-  assert(String(embed.description).includes("**Scores:** 2"));
-  assert(String(embed.description).includes("**Moderator entries:** 1"));
+  const card = cardFromPayload(payload);
+  assertEquals(card.title, enLanguage.obj.my_data_download_title);
+  assert(String(card.description).includes("**Scores:** 2"));
+  assert(String(card.description).includes("**Moderator entries:** 1"));
 });
 
 Deno.test("MyData replies ephemerally", async () => {
@@ -155,10 +155,10 @@ Deno.test("MyData works outside a guild, in English", async () => {
 
   await MyData.myData(asChatInput(interaction), asDb(db));
 
-  const embed = embedJsonFromPayload(
+  const card = cardFromPayload(
     getLastCall(interaction, "editReply")?.args[0],
   );
-  assertEquals(embed.title, enLanguage.obj.my_data_download_title);
+  assertEquals(card.title, enLanguage.obj.my_data_download_title);
 });
 
 for (const subcommand of ["download", "delete"]) {
@@ -184,7 +184,7 @@ for (const subcommand of ["download", "delete"]) {
       components?: unknown[];
     };
     assertEquals(
-      embedJsonFromPayload(payload).title,
+      cardFromPayload(payload).title,
       enLanguage.obj.my_data_nothing_stored_title,
     );
     assertEquals(payload.files, undefined);
@@ -210,7 +210,7 @@ Deno.test("MyData delete deletes only after confirmation", async () => {
     components: unknown[];
   };
   assertEquals(
-    embedJsonFromPayload(prompt).title,
+    cardFromPayload(prompt).title,
     enLanguage.obj.my_data_delete_confirm_title,
   );
   assertEquals(
@@ -221,9 +221,9 @@ Deno.test("MyData delete deletes only after confirmation", async () => {
   assertEquals(updates.length, 1);
   const done = updates[0] as { components: unknown[] };
   assertEquals(buttonIds(done), []);
-  const embed = embedJsonFromPayload(done);
-  assertEquals(embed.title, enLanguage.obj.my_data_delete_success_title);
-  assert(String(embed.description).includes("**Scores:** 2"));
+  const card = cardFromPayload(done);
+  assertEquals(card.title, enLanguage.obj.my_data_delete_success_title);
+  assert(String(card.description).includes("**Scores:** 2"));
 });
 
 Deno.test("MyData delete keeps the data when cancelled", async () => {
@@ -241,7 +241,7 @@ Deno.test("MyData delete keeps the data when cancelled", async () => {
 
   assertEquals(deleted, false);
   assertEquals(
-    embedJsonFromPayload(updates[0]).title,
+    cardFromPayload(updates[0]).title,
     enLanguage.obj.my_data_delete_cancelled_title,
   );
 });
@@ -266,7 +266,7 @@ Deno.test("MyData delete keeps the data when nobody confirms", async () => {
   };
   assertEquals(buttonIds(last), []);
   assertEquals(
-    embedJsonFromPayload(last).title,
+    cardFromPayload(last).title,
     enLanguage.obj.my_data_delete_timeout_title,
   );
 });
@@ -447,7 +447,7 @@ for (
 
       assertEquals(sent, []);
       assertEquals(
-        embedJsonFromPayload(getLastCall(interaction, "editReply")?.args[0])
+        cardFromPayload(getLastCall(interaction, "editReply")?.args[0])
           .title,
         enLanguage.obj.my_data_download_title,
       );
