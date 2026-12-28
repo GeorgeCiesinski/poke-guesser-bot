@@ -135,6 +135,9 @@ export function createInteraction(
 export function createDb(overrides: Record<string, unknown> = {}) {
   return {
     getLanguageCode: () => Promise.resolve("en_US"),
+    // Players are unrestricted unless a test says otherwise.
+    getTimeout: () => Promise.resolve(null),
+    getDelay: () => Promise.resolve(null),
     ...overrides,
   };
 }

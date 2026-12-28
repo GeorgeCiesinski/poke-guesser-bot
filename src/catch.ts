@@ -13,6 +13,7 @@ import Database from "./data/postgres.ts";
 import { pokemonFile, pokemonImage } from "./encounterCard.ts";
 import Language from "./language.ts";
 import Lightning from "./lightning.ts";
+import { findRestriction } from "./restriction.ts";
 import Util from "./util.ts";
 
 export default class Catch {
@@ -39,7 +40,21 @@ export default class Catch {
       return;
     }
     const lang = await Language.getLanguage(modalInteraction.guild.id, db);
-    // TODO: Disadvantages like delay and timeout
+    const restriction = await findRestriction(
+      db,
+      modalInteraction.guild.id,
+      btnInteraction.channelId,
+      modalInteraction.user.id,
+      lang,
+    );
+    if (restriction) {
+      await btnInteraction.followUp(
+        ephemeralCardMessage(
+          createCard(lang, { ...restriction, color: CardColor.Error }),
+        ),
+      );
+      return false;
+    }
     const encounter = await db.getEncounter(
       modalInteraction.guild.id,
       btnInteraction.channelId,

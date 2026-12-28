@@ -43,6 +43,15 @@ Admins can manage server settings with `/settings`, including:
 
 If no channels are configured, the bot can listen and reply in every channel. Once channels are configured, commands are only allowed in those channels.
 
+### Delays And Timeouts
+
+Mods can slow down or pause individual players:
+
+- `/mod delay set` makes a player wait after every new Pokémon before they can guess it, so that others get a chance first.
+- `/mod timeout set` keeps a player from catching Pokémon until the timeout ends.
+
+`show` and `unset` display or remove them.
+
 ### Leaderboard And Scores
 
 Players can use `/score show` to see a user's score and `/leaderboard` to show the top players in the server.
@@ -53,7 +62,7 @@ Mods can adjust scores with `/mod score`.
 
 Every user can download or delete the data the bot stores about them, as required by the GDPR:
 
-- `/my-data download` replies with a JSON file of the user's scores and the servers where they were made a mod directly.
+- `/my-data download` replies with a JSON file of the user's scores, the servers where they were made a mod directly, and their delays and timeouts.
 - `/my-data delete` deletes that data after the user confirms. A user made a mod directly loses that mod access.
 
 Both commands cover every server the bot instance is in. Only the user sees the replies, and the commands also work in a direct message to the bot and in channels outside the configured channel list.

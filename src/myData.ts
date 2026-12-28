@@ -27,6 +27,7 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
 };
 
 type Lang = Awaited<ReturnType<typeof Language.getLanguage>>;
+type UserData = Awaited<ReturnType<Database["getUserData"]>>;
 
 /** Custom ids of the delete confirmation buttons. */
 export const DELETE_CONFIRM_ID = "myDataDeleteConfirm";
@@ -81,7 +82,7 @@ export default class MyData {
   ) {
     const userId = interaction.user.id;
     const data = await db.getUserData(userId);
-    if (data.scores.length < 1 && data.modEntries.length < 1) {
+    if (MyData.isEmpty(data)) {
       await Util.editReply(
         interaction,
         lang.obj["my_data_nothing_stored_title"],
@@ -96,6 +97,8 @@ export default class MyData {
         exportedAt: new Date().toISOString(),
         scores: data.scores,
         moderatorEntries: data.modEntries,
+        delays: data.delays,
+        timeouts: data.timeouts,
       },
       null,
       2,
@@ -110,6 +113,7 @@ export default class MyData {
           lang.obj["my_data_download_description"],
           data.scores.length,
           data.modEntries.length,
+          data.delays.length + data.timeouts.length,
         ),
         // Components V2 messages only show attachments a component refers to.
         extend: (container) =>
@@ -131,7 +135,7 @@ export default class MyData {
     lang: Lang,
   ) {
     const data = await db.getUserData(interaction.user.id);
-    if (data.scores.length < 1 && data.modEntries.length < 1) {
+    if (MyData.isEmpty(data)) {
       await Util.editReply(
         interaction,
         lang.obj["my_data_nothing_stored_title"],
@@ -156,6 +160,7 @@ export default class MyData {
         lang.obj["my_data_delete_confirm_description"],
         data.scores.length,
         data.modEntries.length,
+        data.delays.length + data.timeouts.length,
       ),
       color: CardColor.Error,
       extend: (container) => container.addActionRowComponents(buttons),
@@ -200,6 +205,7 @@ export default class MyData {
             lang.obj["my_data_delete_success_description"],
             deleted.scores,
             deleted.modEntries,
+            deleted.restrictions,
           ),
         }),
       ),
@@ -235,12 +241,25 @@ export default class MyData {
     }
   }
 
-  /** Fills the `{scores}` and `{mods}` placeholders of a localized string. */
-  private static fillCounts(text: string, scores: number, mods: number) {
-    return text.replace("{scores}", String(scores)).replace(
-      "{mods}",
-      String(mods),
-    );
+  /** Whether nothing is stored about the user. */
+  private static isEmpty(data: UserData): boolean {
+    return Object.values(data).every((rows) => rows.length === 0);
+  }
+
+  /**
+   * Fills the `{scores}`, `{mods}` and `{restrictions}` placeholders of a
+   * localized string.
+   */
+  private static fillCounts(
+    text: string,
+    scores: number,
+    mods: number,
+    restrictions: number,
+  ) {
+    return text
+      .replace("{scores}", String(scores))
+      .replace("{mods}", String(mods))
+      .replace("{restrictions}", String(restrictions));
   }
 
   /**

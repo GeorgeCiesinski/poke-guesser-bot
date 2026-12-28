@@ -173,6 +173,9 @@ Deno.test({
           await db.setScore(guild, "someone-else", 1);
           await db.addMod(member);
           await db.addMod(mentionable(otherGuild, user));
+          const until = Date.now() + 60_000;
+          await db.setDelay(guild, user, 30);
+          await db.setTimeout(guild, user, until);
 
           assertEquals(await db.getUserData(user), {
             scores: [
@@ -181,15 +184,23 @@ Deno.test({
               { serverId: otherGuild, score: 3 },
             ],
             modEntries: [{ serverId: guild }],
+            delays: [{ serverId: guild, seconds: 30 }],
+            timeouts: [{
+              serverId: guild,
+              until: new Date(until).toISOString(),
+            }],
           });
 
           assertEquals(await db.deleteUserData(user), {
             scores: 2,
             modEntries: 1,
+            restrictions: 2,
           });
           assertEquals(await db.getUserData(user), {
             scores: [],
             modEntries: [],
+            delays: [],
+            timeouts: [],
           });
           assertEquals((await db.getScore(guild, "someone-else"))?.score, 1);
           // The role entry is not personal data and stays.
@@ -199,6 +210,29 @@ Deno.test({
           await db.unsetScore(guild, "someone-else").catch(() => {});
           await db.resetMods(otherGuild);
         }
+      });
+
+      await t.step("delays: set, replace, unset per guild", async () => {
+        assertEquals(await db.getDelay(guild, "user-a"), null);
+        await db.setDelay(guild, "user-a", 10);
+        await db.setDelay(guild, "user-a", 20);
+        assertEquals(await db.getDelay(guild, "user-a"), 20);
+        assertEquals(await db.getDelay(guild, "user-b"), null);
+        assertEquals(await db.getDelay(`${guild}-other`, "user-a"), null);
+        assertEquals(await db.unsetDelay(guild, "user-a"), true);
+        assertEquals(await db.unsetDelay(guild, "user-a"), false);
+      });
+
+      await t.step("timeouts: set, replace, expire, unset", async () => {
+        const until = Date.now() + 60_000;
+        await db.setTimeout(guild, "user-a", until - 1000);
+        await db.setTimeout(guild, "user-a", until);
+        assertEquals(await db.getTimeout(guild, "user-a"), until);
+        assertEquals(await db.unsetTimeout(guild, "user-a"), true);
+        await db.setTimeout(guild, "user-a", Date.now() - 1);
+        assertEquals(await db.getTimeout(guild, "user-a"), null);
+        // Reading an expired timeout also deletes it.
+        assertEquals(await db.unsetTimeout(guild, "user-a"), false);
       });
 
       await t.step("language: default, set, change, unset", async () => {
