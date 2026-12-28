@@ -49,6 +49,8 @@ Players can use `/score show` to see a user's score and `/leaderboard` to show t
 
 Mods can adjust scores with `/mod score`.
 
+`/mod championship new` ends the current championship. After the mod confirms, the bot posts the final leaderboard, announces the champion and deletes all scores of the server. This cannot be undone.
+
 ### Your Data
 
 Every user can download or delete the data the bot stores about them, as required by the GDPR:

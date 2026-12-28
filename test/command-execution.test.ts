@@ -805,7 +805,7 @@ Deno.test("Timeout.timeout replies for set, unset, show, and invalid subcommands
 });
 
 Deno.test("Championship.championship replies for new and invalid subcommands", async () => {
-  const db = createDb();
+  const db = createDb({ getScores: () => Promise.resolve([]) });
   const create = createInteraction({
     commandName: "mod",
     subcommand: "new",

@@ -9,6 +9,7 @@ import {
   SeparatorBuilder,
   SlashCommandBuilder,
 } from "discord.js";
+import type { Model } from "sequelize";
 import { cardMessage, createCard, text } from "./card.ts";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
@@ -41,6 +42,25 @@ export default class Leaderboard {
     await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
     const scores = await db.getScores(interaction.guildId!);
+    await interaction.editReply(
+      cardMessage(await Leaderboard.buildCard(interaction, scores, db, lang)),
+    );
+  }
+
+  /**
+   * Builds the leaderboard card.
+   *
+   * @param interaction The interaction whose guild the scores belong to.
+   * @param scores The guild's score rows, highest first.
+   * @param db The database used to fetch the username display setting.
+   * @param lang The localized strings of the guild.
+   */
+  static async buildCard(
+    interaction: ChatInputCommandInteraction,
+    scores: Model[],
+    db: Database,
+    lang: { obj: { [key: string]: string } },
+  ): Promise<ContainerBuilder> {
     const usernameMode = (
       await db.getUsernameMode(interaction.guildId!)
     )?.getDataValue("mode");
@@ -59,12 +79,12 @@ export default class Leaderboard {
         avatarUrl: member.displayAvatarURL(),
       });
     }
-    await interaction.editReply(cardMessage(createCard(lang, {
+    return createCard(lang, {
       title: lang.obj["leaderboard_title"],
       description: lang.obj["leaderboard_description"],
       extend: (container) =>
         Leaderboard.addRanks(container, entries, scores.length === 0, lang),
-    })));
+    });
   }
 
   /** Adds the champion, elite four and runner-up sections that have entries. */
