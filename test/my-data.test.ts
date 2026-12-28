@@ -40,6 +40,8 @@ const STORED = {
     score: 3,
   }],
   modEntries: [{ serverId: "guild-1" }],
+  delays: [{ serverId: "guild-1", seconds: 60 }],
+  timeouts: [{ serverId: "guild-2", until: "2027-01-01T00:00:00.000Z" }],
 };
 
 /**
@@ -115,12 +117,33 @@ Deno.test("MyData download attaches the user's data as JSON", async () => {
   );
   assertEquals(exported.scores, STORED.scores);
   assertEquals(exported.moderatorEntries, STORED.modEntries);
+  assertEquals(exported.delays, STORED.delays);
+  assertEquals(exported.timeouts, STORED.timeouts);
   assert(!Number.isNaN(Date.parse(exported.exportedAt)));
 
   const card = cardFromPayload(payload);
   assertEquals(card.title, enLanguage.obj.my_data_download_title);
   assert(String(card.description).includes("**Scores:** 2"));
   assert(String(card.description).includes("**Moderator entries:** 1"));
+});
+
+Deno.test("MyData counts delays and timeouts as stored data", async () => {
+  const interaction = createInteraction({
+    commandName: "my-data",
+    subcommand: "download",
+    user: USER,
+  });
+  const db = createDb({
+    getUserData: () =>
+      Promise.resolve({ ...STORED, scores: [], modEntries: [] }),
+  });
+
+  await MyData.myData(asChatInput(interaction), asDb(db));
+
+  const text = JSON.stringify(
+    componentsFromPayload(getLastCall(interaction, "editReply")?.args[0]),
+  );
+  assert(text.includes("**Delays and timeouts:** 2"));
 });
 
 Deno.test("MyData replies ephemerally", async () => {
@@ -170,10 +193,16 @@ for (const subcommand of ["download", "delete"]) {
     });
     let deleted = false;
     const db = createDb({
-      getUserData: () => Promise.resolve({ scores: [], modEntries: [] }),
+      getUserData: () =>
+        Promise.resolve({
+          scores: [],
+          modEntries: [],
+          delays: [],
+          timeouts: [],
+        }),
       deleteUserData: () => {
         deleted = true;
-        return Promise.resolve({ scores: 0, modEntries: 0 });
+        return Promise.resolve({ scores: 0, modEntries: 0, restrictions: 2 });
       },
     });
 
@@ -200,7 +229,7 @@ Deno.test("MyData delete deletes only after confirmation", async () => {
     getUserData: () => Promise.resolve(STORED),
     deleteUserData: (userId: string) => {
       deletedFor.push(userId);
-      return Promise.resolve({ scores: 2, modEntries: 1 });
+      return Promise.resolve({ scores: 2, modEntries: 1, restrictions: 2 });
     },
   });
 
@@ -233,7 +262,7 @@ Deno.test("MyData delete keeps the data when cancelled", async () => {
     getUserData: () => Promise.resolve(STORED),
     deleteUserData: () => {
       deleted = true;
-      return Promise.resolve({ scores: 0, modEntries: 0 });
+      return Promise.resolve({ scores: 0, modEntries: 0, restrictions: 2 });
     },
   });
 
@@ -253,7 +282,7 @@ Deno.test("MyData delete keeps the data when nobody confirms", async () => {
     getUserData: () => Promise.resolve(STORED),
     deleteUserData: () => {
       deleted = true;
-      return Promise.resolve({ scores: 0, modEntries: 0 });
+      return Promise.resolve({ scores: 0, modEntries: 0, restrictions: 2 });
     },
   });
 
@@ -364,7 +393,8 @@ Deno.test("MyData delete is logged only once the data is deleted", async () => {
     const { sent } = attachLogChannel(interaction);
     const db = createDb({
       getUserData: () => Promise.resolve(STORED),
-      deleteUserData: () => Promise.resolve({ scores: 2, modEntries: 1 }),
+      deleteUserData: () =>
+        Promise.resolve({ scores: 2, modEntries: 1, restrictions: 2 }),
     });
 
     await withLogChannelEnv(LOG_CHANNEL_ID, async () => {
@@ -388,7 +418,8 @@ Deno.test("MyData logs nothing when no data is stored", async () => {
   });
   const { fetched } = attachLogChannel(interaction);
   const db = createDb({
-    getUserData: () => Promise.resolve({ scores: [], modEntries: [] }),
+    getUserData: () =>
+      Promise.resolve({ scores: [], modEntries: [], delays: [], timeouts: [] }),
   });
 
   await withLogChannelEnv(LOG_CHANNEL_ID, async () => {

@@ -1,6 +1,6 @@
 /**
- * Defines the `/mod timeout` subcommand group. The user-facing command shape is
- * present while the backing timeout behavior remains a TODO.
+ * Implements the `/mod timeout` subcommand group. A player in timeout cannot
+ * catch Pokemon until the timeout ends.
  */
 import {
   ChatInputCommandInteraction,
@@ -9,6 +9,7 @@ import {
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
 import { CardColor } from "./card.ts";
+import { describeTimeout, readDuration } from "./restriction.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -22,7 +23,7 @@ export default class Timeout {
    * Handles `/mod timeout` subcommands and reports placeholder results.
    *
    * @param interaction The Discord slash-command interaction.
-   * @param db The database used to resolve the guild language.
+   * @param db The database holding the timeouts and the guild language.
    * @returns A promise that resolves after the timeout reply is edited.
    */
   static async timeout(
@@ -31,27 +32,30 @@ export default class Timeout {
   ): Promise<void> {
     const lang = await Language.getLanguage(interaction.guildId!, db);
     const subcommand = interaction.options.getSubcommand();
+    const guildId = interaction.guildId!;
+    const user = interaction.options.getUser("user", true);
+    const notSet = lang.obj["mod_timeout_not_set"].replace(
+      "{user}",
+      `<@${user.id}>`,
+    );
     switch (subcommand) {
       case "set": {
         try {
-          const d = interaction.options.getInteger("days", false) || 0;
-          const h = interaction.options.getInteger("hours", false) || 0;
-          const m = interaction.options.getInteger("minutes", false) || 0;
-          const s = interaction.options.getInteger("seconds", false) || 0;
-          const guildId = interaction.guild!.id || null;
-          const user = interaction.options.getUser("user") || null;
-          if (guildId != null && user != null) {
-            // The duration is collected in separate units to match Discord option
-            // inputs; the future implementation can convert them to one interval.
-            await Timeout.setTimeout(guildId, user.id, d, h, m, s);
-            await Util.editReply(
-              interaction,
-              lang.obj["mod_timeout_set_title_success"],
-              lang.obj["mod_timeout_set_description_success"],
-              lang,
-              CardColor.Success,
-            );
-          }
+          const seconds = readDuration(interaction);
+          if (seconds === null) throw lang.obj["mod_invalid_duration"];
+          const until = Date.now() + seconds * 1000;
+          await db.setTimeout(guildId, user.id, until);
+          await Util.editReply(
+            interaction,
+            lang.obj["mod_timeout_set_title_success"],
+            describeTimeout(
+              lang.obj["mod_timeout_show_description_success"],
+              user.id,
+              until,
+            ),
+            lang,
+            CardColor.Success,
+          );
         } catch (err) {
           await Util.editReply(
             interaction,
@@ -65,18 +69,18 @@ export default class Timeout {
       }
       case "unset": {
         try {
-          const guildId = interaction.guild!.id || null;
-          const user = interaction.options.getUser("user") || null;
-          if (guildId != null && user != null) {
-            await Timeout.unsetTimeout(guildId, user.id);
-            await Util.editReply(
-              interaction,
-              lang.obj["mod_timeout_unset_title_success"],
-              lang.obj["mod_timeout_unset_description_success"],
-              lang,
-              CardColor.Success,
-            );
-          }
+          const removed = await db.unsetTimeout(guildId, user.id);
+          await Util.editReply(
+            interaction,
+            removed
+              ? lang.obj["mod_timeout_unset_title_success"]
+              : lang.obj["mod_timeout_unset_title_failed"],
+            removed
+              ? lang.obj["mod_timeout_unset_description_success"]
+              : notSet,
+            lang,
+            removed ? CardColor.Success : CardColor.Error,
+          );
         } catch (err) {
           await Util.editReply(
             interaction,
@@ -90,17 +94,17 @@ export default class Timeout {
       }
       case "show": {
         try {
-          const guildId = interaction.guild!.id || null;
-          const user = interaction.options.getUser("user") || null;
-          if (guildId != null && user != null) {
-            await Timeout.showTimeout(guildId, user.id);
-            await Util.editReply(
-              interaction,
-              lang.obj["mod_timeout_show_title_success"],
+          const until = await db.getTimeout(guildId, user.id);
+          await Util.editReply(
+            interaction,
+            lang.obj["mod_timeout_show_title_success"],
+            until === null ? notSet : describeTimeout(
               lang.obj["mod_timeout_show_description_success"],
-              lang,
-            );
-          }
+              user.id,
+              until,
+            ),
+            lang,
+          );
         } catch (err) {
           await Util.editReply(
             interaction,
@@ -125,30 +129,6 @@ export default class Timeout {
         break;
       }
     }
-  }
-
-  private static setTimeout(
-    serverId: string,
-    userId: string,
-    days: number = 0,
-    hours: number = 0,
-    minutes: number = 0,
-    seconds: number = 0,
-  ) {
-    // TODO: Make async
-    console.log(
-      `TODO: setTimeout(${serverId}, ${userId}, ${days}, ${hours}, ${minutes}, ${seconds})`,
-    );
-  }
-
-  private static unsetTimeout(serverId: string, userId: string) {
-    // TODO: Make async
-    console.log(`TODO: unsetTimeout(${serverId}, ${userId})`);
-  }
-
-  private static showTimeout(serverId: string, userId: string) {
-    // TODO: Make async
-    console.log(`TODO: showTimeout(${serverId}, ${userId})`);
   }
 
   /**
@@ -193,6 +173,7 @@ export default class Timeout {
           )
           .addIntegerOption((option) =>
             option
+              .setMinValue(0)
               .setName(enLocalizations.timeout_set_days_name)
               .setNameLocalizations({
                 de: deLocalizations.timeout_set_days_name,
@@ -204,6 +185,7 @@ export default class Timeout {
           )
           .addIntegerOption((option) =>
             option
+              .setMinValue(0)
               .setName(enLocalizations.timeout_set_hours_name)
               .setNameLocalizations({
                 de: deLocalizations.timeout_set_hours_name,
@@ -215,6 +197,7 @@ export default class Timeout {
           )
           .addIntegerOption((option) =>
             option
+              .setMinValue(0)
               .setName(enLocalizations.timeout_set_minutes_name)
               .setNameLocalizations({
                 de: deLocalizations.timeout_set_minutes_name,
@@ -226,6 +209,7 @@ export default class Timeout {
           )
           .addIntegerOption((option) =>
             option
+              .setMinValue(0)
               .setName(enLocalizations.timeout_set_seconds_name)
               .setNameLocalizations({
                 de: deLocalizations.timeout_set_seconds_name,

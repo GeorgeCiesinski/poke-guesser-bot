@@ -750,7 +750,10 @@ Deno.test("Delay.delay replies for set, unset, show, and invalid subcommands", a
     username: "target",
     tag: "target#0",
   };
-  const db = createDb();
+  const db = createDb({
+    setDelay: () => Promise.resolve(),
+    unsetDelay: () => Promise.resolve(true),
+  });
 
   for (const subcommand of ["set", "unset", "show"]) {
     const interaction = createInteraction({
@@ -766,6 +769,7 @@ Deno.test("Delay.delay replies for set, unset, show, and invalid subcommands", a
   const invalid = createInteraction({
     commandName: "mod",
     subcommand: "invalid",
+    users: { user },
   });
   await Delay.delay(asChatInput(invalid), asDb(db));
   const card = cardFromPayload(
@@ -780,7 +784,10 @@ Deno.test("Timeout.timeout replies for set, unset, show, and invalid subcommands
     username: "target",
     tag: "target#0",
   };
-  const db = createDb();
+  const db = createDb({
+    setTimeout: () => Promise.resolve(),
+    unsetTimeout: () => Promise.resolve(true),
+  });
 
   for (const subcommand of ["set", "unset", "show"]) {
     const interaction = createInteraction({
@@ -796,6 +803,7 @@ Deno.test("Timeout.timeout replies for set, unset, show, and invalid subcommands
   const invalid = createInteraction({
     commandName: "mod",
     subcommand: "invalid",
+    users: { user },
   });
   await Timeout.timeout(asChatInput(invalid), asDb(db));
   const card = cardFromPayload(

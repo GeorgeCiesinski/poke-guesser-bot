@@ -1,9 +1,9 @@
 /**
  * Provides the Sequelize-backed persistence layer for guild settings, scores,
- * active encounters, artwork, explore cooldowns, lightning state, and the
+ * active encounters, artwork, explore cooldowns, lightning state, delays, timeouts, and the
  * per-user data export and deletion behind `/my-data`.
  */
-import { DataTypes, Model, Sequelize } from "sequelize";
+import { DataTypes, Model, Op, Sequelize } from "sequelize";
 import LanguageApi from "../language.ts";
 import Util from "../util.ts";
 import { GuildChannel, GuildMember, Role } from "discord.js";
@@ -23,6 +23,8 @@ export default class Database {
   private Artwork = class extends Model {};
   private LastExplore = class extends Model {};
   private Lightning = class extends Model {};
+  private Delay = class extends Model {};
+  private Timeout = class extends Model {};
 
   /**
    * Configures Sequelize and initializes all bot models. Call `connect` and
@@ -242,6 +244,50 @@ export default class Database {
       {
         sequelize: this.db,
         modelName: "lightning",
+        timestamps: false,
+      },
+    );
+    this.Delay.init(
+      {
+        serverId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        userId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        // How long the user has to wait after each new encounter.
+        seconds: {
+          type: DataTypes.INTEGER,
+          allowNull: false,
+        },
+      },
+      {
+        sequelize: this.db,
+        modelName: "delay",
+        timestamps: false,
+      },
+    );
+    this.Timeout.init(
+      {
+        serverId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        userId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        // End of the timeout, in milliseconds since the epoch.
+        until: {
+          type: DataTypes.BIGINT,
+          allowNull: false,
+        },
+      },
+      {
+        sequelize: this.db,
+        modelName: "timeout",
         timestamps: false,
       },
     );
@@ -1171,19 +1217,95 @@ export default class Database {
   }
 
   /**
+   * Gets how long a user has to wait after each new encounter.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @returns The delay in seconds, or null when the user has none.
+   */
+  async getDelay(serverId: string, userId: string): Promise<number | null> {
+    const row = await this.Delay.findOne({ where: { serverId, userId } });
+    return row?.getDataValue("seconds") ?? null;
+  }
+
+  /**
+   * Sets or replaces a user's delay.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @param seconds The delay in seconds.
+   */
+  async setDelay(serverId: string, userId: string, seconds: number) {
+    await this.Delay.upsert({ serverId, userId, seconds });
+  }
+
+  /**
+   * Removes a user's delay.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @returns True when the user had a delay.
+   */
+  async unsetDelay(serverId: string, userId: string): Promise<boolean> {
+    return (await this.Delay.destroy({ where: { serverId, userId } })) > 0;
+  }
+
+  /**
+   * Gets the end of a user's timeout. A timeout that is over is deleted.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @returns The end in milliseconds, or null when the user has no timeout.
+   */
+  async getTimeout(serverId: string, userId: string): Promise<number | null> {
+    // Compared in SQL, so a timeout that was just renewed is not deleted.
+    await this.Timeout.destroy({
+      where: { serverId, userId, until: { [Op.lte]: Date.now() } },
+    });
+    const row = await this.Timeout.findOne({ where: { serverId, userId } });
+    // PostgreSQL returns BIGINT columns as strings.
+    return row ? Number(row.getDataValue("until")) : null;
+  }
+
+  /**
+   * Sets or replaces a user's timeout.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @param until The end in milliseconds since the epoch.
+   */
+  async setTimeout(serverId: string, userId: string, until: number) {
+    await this.Timeout.upsert({ serverId, userId, until });
+  }
+
+  /**
+   * Removes a user's timeout.
+   *
+   * @param serverId The Discord guild id.
+   * @param userId The Discord user id.
+   * @returns True when a timeout was removed.
+   */
+  async unsetTimeout(serverId: string, userId: string): Promise<boolean> {
+    return (await this.Timeout.destroy({ where: { serverId, userId } })) > 0;
+  }
+
+  /**
    * Collects every stored row that refers to a user, across all guilds.
    *
-   * Scores and moderator entries granted directly to the user are the only
-   * per-user data the bot stores; everything else is keyed by guild or
+   * Scores, delays, timeouts and moderator entries granted directly to the user
+   * are the only per-user data the bot stores; everything else is keyed by guild or
    * channel. Moderator entries for roles are not personal data and are left
    * out.
    *
    * @param userId The Discord user id.
-   * @returns The user's scores and direct moderator entries per guild.
+   * @returns The user's scores, direct moderator entries, delays and timeouts
+   * per guild.
    */
   async getUserData(userId: string): Promise<{
     scores: { serverId: string; score: number }[];
     modEntries: { serverId: string }[];
+    delays: { serverId: string; seconds: number }[];
+    timeouts: { serverId: string; until: string }[];
   }> {
     const scores = await this.Score.findAll({
       where: { userId },
@@ -1191,6 +1313,14 @@ export default class Database {
     });
     const mods = await this.Mod.findAll({
       where: { mentionableId: userId, isUser: true },
+      order: [["serverId", "ASC"]],
+    });
+    const delays = await this.Delay.findAll({
+      where: { userId },
+      order: [["serverId", "ASC"]],
+    });
+    const timeouts = await this.Timeout.findAll({
+      where: { userId },
       order: [["serverId", "ASC"]],
     });
     return {
@@ -1201,6 +1331,14 @@ export default class Database {
       modEntries: mods.map((row) => ({
         serverId: row.getDataValue("serverId"),
       })),
+      delays: delays.map((row) => ({
+        serverId: row.getDataValue("serverId"),
+        seconds: row.getDataValue("seconds"),
+      })),
+      timeouts: timeouts.map((row) => ({
+        serverId: row.getDataValue("serverId"),
+        until: new Date(Number(row.getDataValue("until"))).toISOString(),
+      })),
     };
   }
 
@@ -1209,11 +1347,12 @@ export default class Database {
    * transaction. See `getUserData` for what that covers.
    *
    * @param userId The Discord user id.
-   * @returns How many score rows and moderator entries were removed.
+   * @returns How many score rows, moderator entries and restrictions (delays and
+   * timeouts) were removed.
    */
   async deleteUserData(
     userId: string,
-  ): Promise<{ scores: number; modEntries: number }> {
+  ): Promise<{ scores: number; modEntries: number; restrictions: number }> {
     return await this.db.transaction(async (transaction) => {
       const scores = await this.Score.destroy({
         where: { userId },
@@ -1223,7 +1362,15 @@ export default class Database {
         where: { mentionableId: userId, isUser: true },
         transaction,
       });
-      return { scores, modEntries };
+      const delays = await this.Delay.destroy({
+        where: { userId },
+        transaction,
+      });
+      const timeouts = await this.Timeout.destroy({
+        where: { userId },
+        transaction,
+      });
+      return { scores, modEntries, restrictions: delays + timeouts };
     });
   }
 

@@ -21,7 +21,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 
 - **Guild (server) IDs** — to scope settings and game state to your server
 - **Channel IDs** — for allowed-channel settings and per-channel game state
-- **User IDs** — for scores, leaderboard entries, and moderator allowlists
+- **User IDs** — for scores, leaderboard entries, moderator allowlists, and guessing delays or timeouts
 - **Role IDs** — when a Discord role is configured as a Bot moderator
 
 ### Game and settings data
@@ -35,6 +35,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 - **Language preference** — per-server language setting
 - **Username display mode** — how player names appear in Bot messages
 - **Moderator allowlist** — which users or roles may use moderator commands
+- **Delays and timeouts** — how long a moderator restricted a user from guessing in a server
 
 ### What the Bot does not store
 
@@ -54,7 +55,7 @@ Stored information is used only to operate Bot features, including:
 - Validating guesses and tracking catches
 - Displaying scores and leaderboards
 - Enforcing server-specific settings (channels, language, moderators)
-- Applying moderator actions such as score adjustments
+- Applying moderator actions such as score adjustments, delays, and timeouts
 
 The Bot does not sell user data or use it for advertising.
 
@@ -106,7 +107,7 @@ Operators decide how long to keep backups and when to purge old records.
 
 Every user can access and delete their own data directly in Discord, in any server with the Bot or in a direct message to it:
 
-- **`/my-data download`** returns a JSON file with your scores and the servers where you were made a Bot moderator directly.
+- **`/my-data download`** returns a JSON file with your scores, the servers where you were made a Bot moderator directly, and your delays and timeouts.
 - **`/my-data delete`** permanently deletes that data after you confirm. If you were made a moderator directly, you lose that access. Access through a role is not affected.
 
 Both commands cover every server that uses the same Bot instance. Backups kept by the operator are outside their reach.
