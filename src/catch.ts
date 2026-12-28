@@ -2,14 +2,15 @@
  * Handles Pokemon catch modal submissions, validates guesses against active
  * encounters, awards score, and advances lightning rounds.
  */
+import { ButtonInteraction, ModalSubmitInteraction } from "discord.js";
 import {
-  AttachmentBuilder,
-  ButtonInteraction,
-  EmbedBuilder,
-  MessageFlags,
-  ModalSubmitInteraction,
-} from "discord.js";
+  CardColor,
+  cardMessage,
+  createCard,
+  ephemeralCardMessage,
+} from "./card.ts";
 import Database from "./data/postgres.ts";
+import { pokemonFile, pokemonImage } from "./encounterCard.ts";
 import Language from "./language.ts";
 import Lightning from "./lightning.ts";
 import Util from "./util.ts";
@@ -60,16 +61,15 @@ export default class Catch {
             btnInteraction.channelId,
           );
           if (cleared === 0) {
-            await btnInteraction.followUp({
-              embeds: [
-                Util.returnEmbed(
-                  lang.obj["catch_no_encounter_title"],
-                  lang.obj["catch_no_encounter_description"],
-                  lang,
-                ).embed,
-              ],
-              flags: MessageFlags.Ephemeral,
-            });
+            await btnInteraction.followUp(
+              ephemeralCardMessage(
+                createCard(lang, {
+                  title: lang.obj["catch_no_encounter_title"],
+                  description: lang.obj["catch_no_encounter_description"],
+                  color: CardColor.Error,
+                }),
+              ),
+            );
             return false;
           }
           const artwork = await db.getArtwork(
@@ -110,29 +110,29 @@ export default class Catch {
               );
           }
           console.log(`catch.js-artwork: ${artwork}`);
-          const returnedEmbed: {
-            embed: EmbedBuilder;
-            attachment: AttachmentBuilder | null;
-          } = Util.returnEmbed(
-            title,
-            lang.obj["catch_caught_description"].replace(
-              "<guesser>",
-              `<@${btnInteraction.user.id}>`,
-            ),
-            lang,
-            0x00ae86,
-            artwork,
+          const description = lang.obj["catch_caught_description"].replace(
+            "<guesser>",
+            `<@${btnInteraction.user.id}>`,
           );
-          if (returnedEmbed.attachment == null) {
+          if (artwork) {
             await btnInteraction.followUp({
-              embeds: [returnedEmbed.embed],
-              flags: MessageFlags.Ephemeral,
+              ...cardMessage(createCard(lang, {
+                title,
+                description,
+                color: CardColor.Success,
+                extend: (container) =>
+                  container.addMediaGalleryComponents(pokemonImage()),
+              })),
+              files: [pokemonFile(artwork)],
             });
           } else {
-            await btnInteraction.followUp({
-              embeds: [returnedEmbed.embed],
-              files: [returnedEmbed.attachment],
-            });
+            await btnInteraction.followUp(ephemeralCardMessage(
+              createCard(lang, {
+                title,
+                description,
+                color: CardColor.Success,
+              }),
+            ));
           }
           guessed = true;
           await db.unsetArtwork(
@@ -145,28 +145,26 @@ export default class Catch {
         }
       }
       if (!guessed) {
-        await btnInteraction.followUp({
-          embeds: [
-            Util.returnEmbed(
-              lang.obj["catch_guess_incorrect_title"],
-              lang.obj["catch_guess_incorrect_description"],
-              lang,
-            ).embed,
-          ],
-          flags: MessageFlags.Ephemeral,
-        });
+        await btnInteraction.followUp(
+          ephemeralCardMessage(
+            createCard(lang, {
+              title: lang.obj["catch_guess_incorrect_title"],
+              description: lang.obj["catch_guess_incorrect_description"],
+              color: CardColor.Error,
+            }),
+          ),
+        );
       }
     } else {
-      await btnInteraction.followUp({
-        embeds: [
-          Util.returnEmbed(
-            lang.obj["catch_no_encounter_title"],
-            lang.obj["catch_no_encounter_description"],
-            lang,
-          ).embed,
-        ],
-        flags: MessageFlags.Ephemeral,
-      });
+      await btnInteraction.followUp(
+        ephemeralCardMessage(
+          createCard(lang, {
+            title: lang.obj["catch_no_encounter_title"],
+            description: lang.obj["catch_no_encounter_description"],
+            color: CardColor.Error,
+          }),
+        ),
+      );
     }
     return false;
   }
