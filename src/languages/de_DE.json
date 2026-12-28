@@ -142,6 +142,7 @@
   "mod_timeout_unset_description_failed": "Timeout entfernen aufgrund von folgendem fehlgeschlagen: ",
   "mod_timeout_show_title_success": "Timeout anzeigen!",
   "mod_timeout_show_description_success": "{user} hat ein Timeout bis {until}",
+  "mod_timeout_show_discord": "{user} hat ein Discord-Timeout bis {until}",
   "mod_timeout_show_title_failed": "Timeout anzeigen fehlgeschlagen!",
   "mod_timeout_show_description_failed": "Timeout anzeigen aufgrund von folgendem fehlgeschlagen: ",
   "mod_championship_new_title_success": "Meisterschaft erneuert!",

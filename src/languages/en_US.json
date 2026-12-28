@@ -142,6 +142,7 @@
   "mod_timeout_unset_description_failed": "Unsetting Timeout failed due to: ",
   "mod_timeout_show_title_success": "Show Timeout!",
   "mod_timeout_show_description_success": "{user} is in timeout until {until}",
+  "mod_timeout_show_discord": "{user} is in a Discord timeout until {until}",
   "mod_timeout_show_title_failed": "Showing Timeout failed!",
   "mod_timeout_show_description_failed": "Showing Timeout failed due to: ",
   "mod_championship_new_title_success": "Championship renewed!",

@@ -1,6 +1,7 @@
 /**
  * Implements the `/mod timeout` subcommand group. A player in timeout cannot
- * catch Pokemon until the timeout ends.
+ * catch Pokemon until the timeout ends. Discord's own timeouts have the same
+ * effect, but can only be changed in Discord.
  */
 import {
   ChatInputCommandInteraction,
@@ -9,7 +10,11 @@ import {
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
 import { CardColor } from "./card.ts";
-import { describeTimeout, readDuration } from "./restriction.ts";
+import {
+  describeTimeout,
+  discordTimeoutEnd,
+  readDuration,
+} from "./restriction.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -95,14 +100,31 @@ export default class Timeout {
       case "show": {
         try {
           const until = await db.getTimeout(guildId, user.id);
+          const discordUntil = discordTimeoutEnd(
+            interaction.options.getMember("user"),
+          );
+          const lines = [];
+          // "No timeout" would be misleading next to a Discord timeout.
+          if (until !== null || discordUntil === null) {
+            lines.push(
+              until === null ? notSet : describeTimeout(
+                lang.obj["mod_timeout_show_description_success"],
+                user.id,
+                until,
+              ),
+            );
+          }
+          if (discordUntil !== null) {
+            lines.push(describeTimeout(
+              lang.obj["mod_timeout_show_discord"],
+              user.id,
+              discordUntil,
+            ));
+          }
           await Util.editReply(
             interaction,
             lang.obj["mod_timeout_show_title_success"],
-            until === null ? notSet : describeTimeout(
-              lang.obj["mod_timeout_show_description_success"],
-              user.id,
-              until,
-            ),
+            lines.join("\n"),
             lang,
           );
         } catch (err) {

@@ -48,7 +48,7 @@ If no channels are configured, the bot can listen and reply in every channel. On
 Mods can slow down or pause individual players:
 
 - `/mod delay set` makes a player wait after every new Pokémon before they can guess it, so that others get a chance first.
-- `/mod timeout set` keeps a player from catching Pokémon until the timeout ends.
+- `/mod timeout set` keeps a player from catching Pokémon until the timeout ends. Members in Discord's own timeout can't catch Pokémon either.
 
 `show` and `unset` display or remove them.
 

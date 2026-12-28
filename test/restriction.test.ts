@@ -4,7 +4,11 @@
 import { assertEquals, assertMatch } from "@std/assert";
 import Catch from "../src/catch.ts";
 import Delay from "../src/delay.ts";
-import { findRestriction, readDuration } from "../src/restriction.ts";
+import {
+  discordTimeoutEnd,
+  findRestriction,
+  readDuration,
+} from "../src/restriction.ts";
 import Timeout from "../src/timeout.ts";
 import {
   componentsFromPayload,
@@ -105,6 +109,7 @@ const restriction = (
   timeoutUntil: number | null,
   delay: number | null,
   lastExplore: number | string | null,
+  member: unknown = null,
 ) =>
   findRestriction(
     {
@@ -115,6 +120,7 @@ const restriction = (
     "guild-1",
     "channel-1",
     USER.id,
+    member as never,
     enLanguage,
   );
 
@@ -159,4 +165,82 @@ Deno.test("A restricted player's correct guess does not count", async () => {
     textOf(getLastCall(button, "followUp")?.args[0]),
     /You are in timeout/,
   );
+});
+
+Deno.test("discordTimeoutEnd reads cached and raw members", () => {
+  const until = Date.now() + 60_000;
+  const cached = (end: number | null) =>
+    discordTimeoutEnd({ communicationDisabledUntilTimestamp: end } as never);
+  const raw = (end: string | null) =>
+    discordTimeoutEnd({ communication_disabled_until: end } as never);
+
+  assertEquals(cached(until), until);
+  assertEquals(cached(Date.now() - 1), null);
+  assertEquals(cached(null), null);
+  assertEquals(raw(new Date(until).toISOString()), until);
+  assertEquals(raw(new Date(0).toISOString()), null);
+  assertEquals(raw(null), null);
+  assertEquals(discordTimeoutEnd({} as never), null);
+  assertEquals(discordTimeoutEnd(null), null);
+});
+
+Deno.test("findRestriction uses the later of bot and Discord timeout", async () => {
+  const soon = Date.now() + 60_000;
+  const later = soon + 60_000;
+  const describe = async (bot: number | null, discord: number) =>
+    (await restriction(bot, null, null, {
+      communicationDisabledUntilTimestamp: discord,
+    }))?.description ?? "";
+  const shown = `<t:${Math.ceil(later / 1000)}:R>`;
+
+  assertEquals((await describe(null, later)).includes(shown), true);
+  assertEquals((await describe(soon, later)).includes(shown), true);
+  assertEquals((await describe(later, soon)).includes(shown), true);
+});
+
+Deno.test("A guess during a Discord timeout does not count", async () => {
+  const button = createInteraction({ user: USER });
+  const modal = Object.assign(
+    createInteraction({
+      user: USER,
+      member: { communicationDisabledUntilTimestamp: Date.now() + 60_000 },
+    }),
+    { fields: { getTextInputValue: () => "Pikachu" } },
+  );
+
+  // createDb has no getEncounter, so reading the encounter would throw.
+  const caught = await Catch.catchModalSubmitted(
+    button as never,
+    modal as never,
+    createDb() as never,
+  );
+
+  assertEquals(caught, false);
+  assertMatch(
+    textOf(getLastCall(button, "followUp")?.args[0]),
+    /You are in timeout/,
+  );
+});
+
+Deno.test("Timeout show includes the Discord timeout", async () => {
+  const show = async (bot: number | null) => {
+    const interaction = createInteraction({
+      subcommand: "show",
+      users: { user: USER },
+      optionMembers: {
+        user: { communicationDisabledUntilTimestamp: Date.now() + 60_000 },
+      },
+    });
+    const db = createDb({ getTimeout: () => Promise.resolve(bot) });
+    await Timeout.timeout(interaction as never, db as never);
+    return textOf(getLastCall(interaction, "editReply")?.args[0]);
+  };
+
+  const both = await show(2000);
+  assertMatch(both, /is in timeout until <t:2:f>/);
+  assertMatch(both, /in a Discord timeout until/);
+
+  const onlyDiscord = await show(null);
+  assertMatch(onlyDiscord, /in a Discord timeout until/);
+  assertEquals(onlyDiscord.includes("not in timeout"), false);
 });

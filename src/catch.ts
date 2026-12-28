@@ -45,6 +45,7 @@ export default class Catch {
       modalInteraction.guild.id,
       btnInteraction.channelId,
       modalInteraction.user.id,
+      modalInteraction.member,
       lang,
     );
     if (restriction) {
