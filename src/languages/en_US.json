@@ -80,6 +80,7 @@
   "settings_username_unset_description_success": "Username format successfully unset!",
   "settings_username_unset_description_failed": "Unsetting username format failed due to: ",
   "settings_username_show_title": "Current username format",
+  "settings_show_title": "Current Settings",
   "settings_reset_title_success": "Settings Reset",
   "settings_reset_description_success": "Settings reset successfully!",
   "settings_reset_title_failed": "Resetting Settings failed",

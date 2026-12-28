@@ -123,6 +123,8 @@
   "settings_username_show_description": "Shows the current username format",
   "settings_username_help_name": "help",
   "settings_username_help_description": "Shows help for the /settings unsername subcommands",
+  "settings_show_name": "show",
+  "settings_show_description": "Shows all current settings",
   "settings_reset_name": "reset",
   "settings_reset_description": "Resets all current settings",
   "settings_help_name": "help",
