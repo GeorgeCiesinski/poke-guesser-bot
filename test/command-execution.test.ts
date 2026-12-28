@@ -564,6 +564,11 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
     const payload = getLastCall(interaction, "editReply")?.args[0];
     const embed = embedJsonFromPayload(payload);
     assertMatch(String(embed.description), /\//);
+    // A misspelled language key would show up as "undefined".
+    assertEquals(/undefined/.test(JSON.stringify(embed)), false);
+    const total = componentsFromPayload(payload)
+      .map((c) => c.content ?? "").join("").length;
+    assertEquals(total <= 4000, true, `${type}: ${total} characters`);
   }
 
   const invalid = createInteraction({
@@ -579,6 +584,37 @@ Deno.test("Help.help replies for valid and invalid help types", async () => {
     getLastCall(invalid, "editReply")?.args[0],
   );
   assertMatch(String(invalidEmbed.title), /invalid|error/i);
+});
+
+Deno.test("Settings.settings groups the help of its subcommands", async () => {
+  const sections = {
+    mods: ["mods"],
+    channels: ["channels"],
+    language: ["language"],
+    username: ["username"],
+    "": ["mods", "channels", "language", "username", "reset"],
+  };
+  for (const [group, expected] of Object.entries(sections)) {
+    const interaction = createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommandGroup: group || null,
+      subcommand: "help",
+    });
+    await Settings.settings(asChatInput(interaction), asDb(createDb()));
+    const texts = componentsFromPayload(
+      getLastCall(interaction, "editReply")?.args[0],
+    ).flatMap((c) => c.content ?? []);
+
+    // The first text is the title, the last one the credits.
+    const groups = texts.slice(1, -1);
+    assertEquals(groups.length, expected.length);
+    expected.forEach((name, i) =>
+      assertMatch(groups[i], new RegExp(`/settings ${name}`))
+    );
+    assertEquals(/undefined/.test(texts.join("")), false);
+    assertEquals(texts.join("").length <= 4000, true);
+  }
 });
 
 Deno.test("Leaderboard.leaderboard formats top ranks and runner-up table", async () => {
