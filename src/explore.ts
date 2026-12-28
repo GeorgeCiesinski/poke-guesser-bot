@@ -14,6 +14,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -142,6 +143,7 @@ export default class Explore {
         lang.obj["explore_no_mod_title"],
         lang.obj["explore_no_mod_description"],
         lang,
+        CardColor.Error,
       );
     }
   }

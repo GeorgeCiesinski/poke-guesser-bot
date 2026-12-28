@@ -15,6 +15,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import Explore from "./explore.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
@@ -55,6 +56,7 @@ export default class Lightning {
         lang.obj["lightning_no_mod_title"],
         lang.obj["lightning_no_mod_description"],
         lang,
+        CardColor.Error,
       );
       return;
     }
@@ -68,6 +70,7 @@ export default class Lightning {
         lang.obj["lightning_invalid_loops_title"],
         lang.obj["lightning_invalid_loops_description"],
         lang,
+        CardColor.Error,
       );
       return;
     }

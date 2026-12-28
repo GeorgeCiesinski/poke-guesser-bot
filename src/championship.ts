@@ -8,6 +8,7 @@ import {
 } from "discord.js";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { CardColor } from "./card.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -39,6 +40,7 @@ export default class Championship {
             lang.obj["mod_championship_new_title_success"],
             lang.obj["mod_championship_new_description_success"],
             lang,
+            CardColor.Success,
           );
         } catch (err) {
           console.error(err);
@@ -47,6 +49,7 @@ export default class Championship {
             lang.obj["mod_championship_new_title_failed"],
             lang.obj["mod_championship_new_description_failed"],
             lang,
+            CardColor.Error,
           );
         }
         break;
@@ -58,6 +61,7 @@ export default class Championship {
             .replace("<commandName>", interaction.commandName)
             .replace("<subcommandName>", subcommand),
           lang,
+          CardColor.Error,
         );
     }
   }
