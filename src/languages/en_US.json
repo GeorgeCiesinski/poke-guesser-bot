@@ -188,7 +188,7 @@
   "reveal_pokemon_escaped_title": "Pokémon escaped!",
   "reveal_pokemon_escaped_description": "As you approached, the pokémon escaped, but you were able to catch a glimpse of <englishPokemon> (<inBrackets>) as it fled.",
   "catch_no_encounter_title": "There is no pokémon to guess!",
-  "catch_no_encounter_description": "A mod has to start the next round with `/explore` first.",
+  "catch_no_encounter_description": "A mod has to start the new round with `/explore` first.",
   "catch_caught_english_title": "<pokemon> has been caught!",
   "catch_caught_other_language_title": "<englishPokemon> (<guessedPokemon>) has been caught!",
   "catch_caught_description": "1 point added to <guesser>'s score.\n\nUse `/score show` to see your score\nUse `/leaderboard` to see the updated leaderboard",
