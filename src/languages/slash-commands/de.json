@@ -101,7 +101,7 @@
   "settings_channels_help_description": "Zeigt Hilfe zu den Kanal Einstellungen an",
   "settings_language_name": "sprache",
   "settings_language_description": "Die bevorzugte Sprache ansehen und verwalten",
-  "settings_language_set_name": "setzem",
+  "settings_language_set_name": "setzen",
   "settings_language_set_description": "Die bevorzugte Sprache für diesen Server setzen",
   "settings_language_set_language_name": "sprache",
   "settings_language_set_language_description": "Der Sprachcode der bevorzugten Sprache (z. B. de_DE)",
