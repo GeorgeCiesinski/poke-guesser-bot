@@ -188,7 +188,7 @@
   "reveal_pokemon_escaped_title": "Pokémon entkommen!",
   "reveal_pokemon_escaped_description": "Als du dich näherst, flieht das Pokémon, aber du kannst einen Block auf <englishPokemon> (<inBrackets>) erhaschen, während es floh.",
   "catch_no_encounter_title": "Es gibt kein Pokémon, das erraten werden könnte!",
-  "catch_no_encounter_description": "Ein Mod muss erst ein neues mit `/explore` starten.",
+  "catch_no_encounter_description": "Ein Mod muss erst eine nächste Runde mit `/explore` starten.",
   "catch_caught_english_title": "<pokemon> wurde gefangen!",
   "catch_caught_other_language_title": "<englishPokemon> (<guessedPokemon>) wurde gefangen!",
   "catch_caught_description": "1 Punkt wurde zu <guesser>'s score hinzugefügt.\n\nNutze `/score show` um deine Punktzahl zu sehen\nNutze `/leaderboard` um die aktualisierte Bestenliste zu sehen",
