@@ -75,7 +75,7 @@ Both commands cover every server the bot instance is in. Only the user sees the 
 
 The bot has three practical access levels:
 
-- **Admin:** the server owner or a Discord user with Administrator permission. Admins manage bot settings.
+- **Admin:** the server owner or a Discord user with Administrator permission. Admins manage bot settings. Admins are not mods automatically: to use the mod commands, they have to add themselves or one of their roles with `/settings mods add`.
 - **Mod:** users or roles added with `/settings mods add`. Mods can start, reveal, and manage game rounds.
 - **Player:** everyone who can use the configured bot channels. Players can catch Pokemon and view scores.
 
@@ -113,7 +113,7 @@ Poké-guesser Bot is easiest to run with Docker Compose. The default configurati
 Create a Discord bot application before starting the service.
 
 1. Log in to the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Follow [these instructions](/developers/quick-start/getting-started#what-are-scopes-and-permissions) to set up the Discord bot.
+2. Follow [these instructions](https://docs.discord.com/developers/quick-start/getting-started#what-are-scopes-and-permissions) to set up the Discord bot.
 
 **Note:** Save the token from this step for later.
 
@@ -180,7 +180,7 @@ docker compose down
 
 # Contributions
 
-New contributors are welcome! Please read [CONTRIBUTING.md](docs/contributing) before making your first contribution.
+New contributors are welcome! Please read [CONTRIBUTING.md](docs/CONTRIBUTING.md) before making your first contribution.
 
 ## Running Tests
 
