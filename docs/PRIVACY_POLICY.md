@@ -1,6 +1,6 @@
 # Privacy Policy
 
-Last Updated: December 14, 2026
+Last Updated: December 30, 2026
 
 ## 1. Overview
 
@@ -23,6 +23,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 - **Channel IDs** — for allowed-channel settings and per-channel game state
 - **User IDs** — for scores, leaderboard entries, moderator allowlists, and guessing delays or timeouts
 - **Role IDs** — when a Discord role is configured as a Bot moderator
+- **Message IDs** — the Bot's own message showing the current encounter in a channel, so the Bot can update it when the encounter ends
 
 ### Game and settings data
 
@@ -30,12 +31,20 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 - **Leaderboard rankings** — derived from stored scores
 - **Active encounter state** — accepted Pokémon names and related language codes for ongoing rounds
 - **Artwork URLs** — links to reveal images associated with active encounters
-- **Explore timestamps** — cooldown timing for `/explore` in a channel
+- **Encounter timestamps** — when the latest encounter in a channel started, used to apply guessing delays
 - **Lightning round state** — remaining loop count for active lightning rounds
 - **Language preference** — per-server language setting
 - **Username display mode** — how player names appear in Bot messages
 - **Moderator allowlist** — which users or roles may use moderator commands
 - **Delays and timeouts** — how long a moderator restricted a user from guessing in a server
+
+### Log output
+
+Besides the database, the Bot writes technical logs to its console. Depending on how the operator runs the Bot, this output may be saved, for example by Docker. It includes:
+
+- **Guesses** — the Discord username of the player and the text they submitted, for every guess
+- **Game events** — server and channel IDs with the Pokémon names of new encounters and the progress of lightning rounds
+- **Errors and warnings** — technical details, which can include Discord IDs and, if a `/my-data` note (see Section 8) could not be posted, the username of the person who used the command
 
 ### What the Bot does not store
 
@@ -45,7 +54,7 @@ The Bot is not designed to store:
 - Direct messages unrelated to Bot interactions
 - Email addresses, payment information, or real-world identity documents
 - Cross-server player profiles or global accounts
-- Full Discord usernames or avatars (the Bot may display these from Discord at runtime but does not persist them as profile records)
+- Discord usernames or avatars in its database (the Bot displays these from Discord at runtime, and usernames appear in the log output described above)
 
 ## 3. How Information Is Used
 
@@ -64,20 +73,21 @@ The Bot does not sell user data or use it for advertising.
 At runtime, the Bot may temporarily process:
 
 - Text you submit in Bot modals (for example, a Pokémon name guess)
-- Discord member and role information needed to check permissions or format replies
+- Discord member and role information needed to check permissions or format replies, including whether you are currently timed out in the Discord server, because the Bot does not accept guesses during a Discord timeout
 - Responses from external APIs described in Section 5
 
-Guess text is used to evaluate the current encounter and is not designed to be retained as a message history after the interaction completes.
+Guess text is used to evaluate the current encounter and is not saved in the database. It does appear in the Bot's log output, as described in Section 2.
 
 ## 5. Third-Party Services
 
 The Bot communicates with services outside your Discord server:
 
-| Service        | Purpose                                          | Data involved                                                                           |
-| -------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
-| **Discord**    | Commands, messages, modals, permissions          | Discord IDs, interaction content, and metadata required by the Discord API              |
-| **PokeAPI**    | Pokémon species names and sprite or artwork URLs | Pokémon identifiers and API requests; no Discord user data is sent to PokeAPI by design |
-| **PostgreSQL** | Persistent storage                               | The data listed in Section 2, stored on infrastructure controlled by the operator       |
+| Service        | Purpose                                              | Data involved                                                                                       |
+| -------------- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **Discord**    | Commands, messages, modals, permissions              | Discord IDs, interaction content, and metadata required by the Discord API                          |
+| **PokeAPI**    | Pokémon species names and sprite or artwork URLs     | Pokémon identifiers and API requests; no Discord user data is sent to PokeAPI by design             |
+| **GitHub**     | Downloading the Pokémon images that PokeAPI links to | Image requests; no Discord user data is sent to GitHub by design                                    |
+| **PostgreSQL** | Persistent storage                                   | The data listed in Section 2 except log output, stored on infrastructure controlled by the operator |
 
 Each third-party service has its own privacy practices. Discord's policies apply to your use of Discord itself. PokeAPI is an independent open-source API project and is not operated by the Poke Guesser Bot maintainers.
 
@@ -86,6 +96,7 @@ Each third-party service has its own privacy practices. Discord's policies apply
 Because the Bot is self-hostable:
 
 - Data is stored in the **operator's PostgreSQL database**, not in a centralized service operated by the project maintainers (unless a maintainer explicitly runs a shared instance).
+- Log output is under the **operator's** control, including where it is saved.
 - Security, backups, access controls, and retention are the **operator's responsibility** for their deployment.
 
 Project maintainers recommend that operators protect database credentials, restrict network access, and keep deployments updated.
@@ -95,13 +106,16 @@ Project maintainers recommend that operators protect database credentials, restr
 By default, the Bot retains stored data until it is changed or removed through normal operation, including:
 
 - Score updates or moderator score commands
-- `/settings reset` or related configuration changes
+- `/mod championship new`, which posts the final leaderboard and then deletes all scores of the server
+- Moderators removing a delay or timeout. A timeout that has ended is deleted the next time the Bot checks it, for example when you guess again.
+- Encounters ending or being replaced by a new one, which removes their stored names, artwork URL, and message ID
+- `/settings reset` or related configuration changes. This does not delete scores, delays, or timeouts.
 - `/my-data delete`, which deletes your own data
 - Manual database maintenance by the operator
 
 **Removing the Bot from a Discord server does not automatically delete stored data** unless the operator configures cleanup or deletes the database.
 
-Operators decide how long to keep backups and when to purge old records.
+Operators decide how long to keep backups and log output, and when to purge old records.
 
 ## 8. Your Choices and Rights
 
@@ -110,9 +124,9 @@ Every user can access and delete their own data directly in Discord, in any serv
 - **`/my-data download`** returns a JSON file with your scores, the servers where you were made a Bot moderator directly, and your delays and timeouts.
 - **`/my-data delete`** permanently deletes that data after you confirm. If you were made a moderator directly, you lose that access. Access through a role is not affected.
 
-Both commands cover every server that uses the same Bot instance. Backups kept by the operator are outside their reach.
+Both commands cover every server that uses the same Bot instance. Backups and log output kept by the operator are outside their reach.
 
-The operator can choose to have the Bot post a short note in one of their Discord channels each time someone uses these commands, such as "@user deleted their data". The note names you and the action, and none of the data itself.
+The operator can choose to have the Bot post a short note in one of their Discord channels each time someone uses these commands, such as "@user (username) deleted their data". The note contains your mention, which includes your user ID, your username, and the action, but none of the data itself. It stays in that channel until someone deletes it.
 
 Beyond that, what you can do depends on who operates the Bot:
 
@@ -120,7 +134,7 @@ Beyond that, what you can do depends on who operates the Bot:
 - **Server administrators / operators:** You can reset Bot settings, adjust or remove scores, remove the Bot from your server, and delete data from your database.
 - **All users:** You may stop interacting with the Bot at any time.
 
-Other privacy requests (such as correction, or deletion from backups) should be directed to the **instance operator**, because they control the database for your server.
+Other privacy requests (such as correction, or deletion from backups or logs) should be directed to the **instance operator**, because they control the database for your server.
 
 For questions about the open-source project or this policy document, open an issue on the [GitHub repository](https://github.com/GeorgeCiesinski/poke-guesser-bot/issues).
 
