@@ -38,6 +38,7 @@ Admins can manage server settings with `/settings`, including:
 - allowed bot channels
 - preferred bot language
 - username display format
+- leaderboard style (text or image)
 
 `/settings show` displays all of them at once.
 
@@ -55,6 +56,8 @@ Mods can slow down or pause individual players:
 ### Leaderboard And Scores
 
 Players can use `/score show` to see a user's score and `/leaderboard` to show the top players in the server.
+
+The leaderboard is shown as text by default. Admins can switch to a drawn image with `/settings leaderboard set`, and back with `/settings leaderboard unset`. The image can only show Latin, Greek, Cyrillic and a few other letters: emoji are left out, and names in other scripts are replaced by the Discord username.
 
 Mods can adjust scores with `/mod score`.
 
@@ -211,6 +214,8 @@ All contributors and members of our community are expected to abide by our [CODE
 # Additional Credit
 
 This project was co-founded by [GeorgeCiesinski](https://github.com/GeorgeCiesinski) and [Wissididom](https://github.com/Wissididom).
+
+The leaderboard image uses the [Noto Sans](https://github.com/notofonts/latin-greek-cyrillic) font, licensed under the [SIL Open Font License](src/assets/NotoSans-OFL.txt).
 
 Leaderboard Image by
 [Aurelia Candeloro](https://www.instagram.com/aurelia.borealis).

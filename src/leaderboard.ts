@@ -3,16 +3,19 @@
  * the table formatting for lower-ranked players.
  */
 import {
+  AttachmentBuilder,
   ChatInputCommandInteraction,
   ContainerBuilder,
   escapeMarkdown,
   SeparatorBuilder,
   SlashCommandBuilder,
 } from "discord.js";
+import { Buffer } from "node:buffer";
 import type { Model } from "sequelize";
 import { cardMessage, createCard, text } from "./card.ts";
 import Database from "./data/postgres.ts";
 import Language from "./language.ts";
+import { type ImageEntry, renderLeaderboard } from "./leaderboardImage.ts";
 import Util from "./util.ts";
 import enLocalizations from "./languages/slash-commands/en.json" with {
   type: "json",
@@ -24,7 +27,19 @@ import deLocalizations from "./languages/slash-commands/de.json" with {
 /** Lowest rank shown. */
 const MAX_RANKS = 20;
 
-type Entry = { rank: number; name: string; score: number; avatarUrl: string };
+const IMAGE_NAME = "leaderboard.png";
+
+/** Discord's limit for the alternative text of an image. */
+const MAX_ALT_TEXT_LENGTH = 1024;
+
+type Entry = ImageEntry;
+type Lang = { obj: { [key: string]: string } };
+
+/** The card and the files it shows, which must be sent in the same message. */
+export type LeaderboardCard = {
+  card: ContainerBuilder;
+  files: AttachmentBuilder[];
+};
 
 export default class Leaderboard {
   /**
@@ -42,25 +57,30 @@ export default class Leaderboard {
     await interaction.deferReply(); // PokeBot is thinking
     const lang = await Language.getLanguage(interaction.guildId!, db);
     const scores = await db.getScores(interaction.guildId!);
-    await interaction.editReply(
-      cardMessage(await Leaderboard.buildCard(interaction, scores, db, lang)),
+    const { card, files } = await Leaderboard.buildCard(
+      interaction,
+      scores,
+      db,
+      lang,
     );
+    await interaction.editReply({ ...cardMessage(card), files });
   }
 
   /**
-   * Builds the leaderboard card.
+   * Builds the leaderboard card in the style the guild has chosen. If the image
+   * can't be drawn, the text version is used instead.
    *
    * @param interaction The interaction whose guild the scores belong to.
    * @param scores The guild's score rows, highest first.
-   * @param db The database used to fetch the username display setting.
+   * @param db The database used to fetch the display settings.
    * @param lang The localized strings of the guild.
    */
   static async buildCard(
     interaction: ChatInputCommandInteraction,
     scores: Model[],
     db: Database,
-    lang: { obj: { [key: string]: string } },
-  ): Promise<ContainerBuilder> {
+    lang: Lang,
+  ): Promise<LeaderboardCard> {
     const usernameMode = (
       await db.getUsernameMode(interaction.guildId!)
     )?.getDataValue("mode");
@@ -76,15 +96,79 @@ export default class Leaderboard {
         rank: i + 1,
         name: Util.getCorrectUsernameFormat(usernameMode, member),
         score: scores[i].getDataValue("score"),
-        avatarUrl: member.displayAvatarURL(),
+        username: member.user.username,
+        avatarUrl: member.displayAvatarURL({
+          extension: "png",
+          forceStatic: true,
+          size: 256,
+        }),
       });
     }
-    return createCard(lang, {
-      title: lang.obj["leaderboard_title"],
-      description: lang.obj["leaderboard_description"],
-      extend: (container) =>
-        Leaderboard.addRanks(container, entries, scores.length === 0, lang),
+    const build = (extend: (container: ContainerBuilder) => void) =>
+      createCard(lang, {
+        title: lang.obj["leaderboard_title"],
+        description: lang.obj["leaderboard_description"],
+        extend,
+      });
+
+    if (
+      entries.length > 0 &&
+      await db.getLeaderboardStyle(interaction.guildId!) === "image"
+    ) {
+      try {
+        const png = await Leaderboard.drawImage(entries, lang);
+        return {
+          card: build((container) =>
+            container.addMediaGalleryComponents((gallery) =>
+              gallery.addItems((item) =>
+                item
+                  .setURL(`attachment://${IMAGE_NAME}`)
+                  .setDescription(Leaderboard.altText(entries))
+              )
+            )
+          ),
+          files: [
+            new AttachmentBuilder(Buffer.from(png), { name: IMAGE_NAME }),
+          ],
+        };
+      } catch (err) {
+        console.error("Could not draw the leaderboard image:", err);
+      }
+    }
+    return {
+      card: build((container) =>
+        Leaderboard.addRanks(container, entries, scores.length === 0, lang)
+      ),
+      files: [],
+    };
+  }
+
+  private static drawImage(entries: Entry[], lang: Lang): Promise<Uint8Array> {
+    const champion = entries.find(({ rank }) => rank === 1);
+    return renderLeaderboard({
+      champion,
+      eliteFour: entries.filter(({ rank }) => rank > 1 && rank <= 5),
+      runnerUps: entries.filter(({ rank }) => rank > 5),
+      labels: {
+        champion: lang.obj["leaderboard_champion"],
+        championScore: lang.obj["leaderboard_score_value"].replace(
+          "<score>",
+          String(champion?.score),
+        ),
+        eliteFour: lang.obj["leaderboard_elite_four"],
+        runnerUps: lang.obj["leaderboard_runnerups"],
+      },
     });
+  }
+
+  /** Lists the ranks for screen readers, which can't read the image. */
+  private static altText(entries: Entry[]): string {
+    const list = entries
+      .map(({ rank, name, score }) => `${rank}. ${name}: ${score}`)
+      .join("\n");
+    return list.length > MAX_ALT_TEXT_LENGTH
+      ? list.slice(0, MAX_ALT_TEXT_LENGTH - 1) + "…"
+      : list;
   }
 
   /** Adds the champion, elite four and runner-up sections that have entries. */
@@ -92,7 +176,7 @@ export default class Leaderboard {
     container: ContainerBuilder,
     entries: Entry[],
     isEmpty: boolean,
-    lang: { obj: { [key: string]: string } },
+    lang: Lang,
   ) {
     const caught = (entry: Entry) =>
       lang.obj["leaderboard_score_value"].replace(

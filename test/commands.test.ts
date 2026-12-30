@@ -154,7 +154,15 @@ Deno.test("Mod command registers score action choices and grouped subcommands", 
 Deno.test("Settings command registers admin setting groups and root subcommands", () => {
   const settings = commandByName(registryJson(), "settings");
 
-  for (const groupName of ["mods", "channels", "language", "username"]) {
+  for (
+    const groupName of [
+      "mods",
+      "channels",
+      "language",
+      "username",
+      "leaderboard",
+    ]
+  ) {
     const group = optionByName(settings, groupName);
     assert(group.name_localizations?.de);
   }

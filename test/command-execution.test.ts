@@ -469,6 +469,40 @@ Deno.test("Settings.settings manages language and username settings", async () =
   assertMatch(String(usernameCard.description), /Display|Name|Global/i);
 });
 
+Deno.test("Settings.settings manages the leaderboard style", async () => {
+  let style = "components";
+  const db = createDb({
+    getLeaderboardStyle: () => Promise.resolve(style),
+    setLeaderboardStyle: (_guildId: string, value: string) => {
+      if (value === "broken") return Promise.reject(new Error("no database"));
+      style = value;
+      return Promise.resolve();
+    },
+    unsetLeaderboardStyle: () => {
+      style = "components";
+      return Promise.resolve();
+    },
+  });
+  const run = async (subcommand: string, value?: string) => {
+    const interaction = createInteraction({
+      commandName: "settings",
+      admin: true,
+      subcommandGroup: "leaderboard",
+      subcommand,
+      strings: { style: value ?? null },
+    });
+    await Settings.settings(asChatInput(interaction), asDb(db));
+    return cardFromPayload(getLastCall(interaction, "editReply")?.args[0])
+      .description;
+  };
+
+  assertMatch(await run("set", "image"), /successfully set/);
+  assertEquals(await run("show"), "Image");
+  assertMatch(await run("set", "broken"), /failed due to: .*no database/);
+  assertMatch(await run("unset"), /successfully reset/);
+  assertEquals(await run("show"), "Text");
+});
+
 Deno.test("Settings.settings reports unavailable languages", async () => {
   let setLanguageCalled = false;
 
@@ -515,6 +549,10 @@ Deno.test("Settings.settings reset treats absent language as successful reset", 
       dbCalls.push(`setUsernameMode:${mode}`);
       return Promise.resolve();
     },
+    unsetLeaderboardStyle: () => {
+      dbCalls.push("unsetLeaderboardStyle");
+      return Promise.resolve();
+    },
     unsetLanguage: () => {
       dbCalls.push("unsetLanguage");
       return Promise.reject("not set");
@@ -527,6 +565,7 @@ Deno.test("Settings.settings reset treats absent language as successful reset", 
     "resetMods",
     "resetChannels",
     "setUsernameMode:4",
+    "unsetLeaderboardStyle",
     "unsetLanguage",
   ]);
   const payload = getLastCall(interaction, "editReply")?.args[0];
@@ -641,12 +680,15 @@ Deno.test("Settings.settings shows all settings at once", async () => {
       .flatMap((c) => c.content ?? []);
   };
 
-  const [title, mods, channels, language, username] = await show(2);
+  const [title, mods, channels, language, username, leaderboard] = await show(
+    2,
+  );
   assertMatch(title, /Current Settings/);
   assertMatch(mods, /<@1000000000000000000>, <@&1000000000000000001>$/);
   assertMatch(channels, /<#1000000000000000000>, <#1000000000000000001>$/);
   assertMatch(language, /en_US/);
   assertMatch(username, /Nickname if exists -> Username/);
+  assertMatch(leaderboard, /leaderboard style\nText$/);
 
   const empty = await show(0);
   assertMatch(empty[1], /None/);
@@ -664,7 +706,8 @@ Deno.test("Settings.settings groups the help of its subcommands", async () => {
     channels: ["channels"],
     language: ["language"],
     username: ["username"],
-    "": ["mods", "channels", "language", "username", "reset"],
+    leaderboard: ["leaderboard"],
+    "": ["mods", "channels", "language", "username", "leaderboard", "reset"],
   };
   for (const [group, expected] of Object.entries(sections)) {
     const interaction = createInteraction({

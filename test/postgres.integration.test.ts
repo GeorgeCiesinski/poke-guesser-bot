@@ -278,6 +278,17 @@ Deno.test({
         );
         await assertRejects(() => db.setUsernameMode(guild, 5));
       });
+
+      await t.step("leaderboard style: default, set, unset", async () => {
+        assertEquals(await db.getLeaderboardStyle(guild), "components");
+        await db.setLeaderboardStyle(guild, "image");
+        await db.setLeaderboardStyle(guild, "image");
+        assertEquals(await db.getLeaderboardStyle(guild), "image");
+        await assertRejects(() => db.setLeaderboardStyle(guild, "hologram"));
+        await db.unsetLeaderboardStyle(guild);
+        await db.unsetLeaderboardStyle(guild);
+        assertEquals(await db.getLeaderboardStyle(guild), "components");
+      });
     } finally {
       await cleanUp(db, guild).catch((err) => console.error(err));
       await db.disconnect();
@@ -295,6 +306,7 @@ async function cleanUp(db: Database, guild: string) {
   }
   await db.resetMods(guild);
   await db.resetChannels(guild);
+  await db.unsetLeaderboardStyle(guild);
   if (await db.isAnyLanguageSet(guild)) await db.unsetLanguage(guild);
   await db.clearEncounters(guild, "chan");
 }

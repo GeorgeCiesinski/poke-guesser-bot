@@ -72,6 +72,15 @@ export const HELP_TOPICS: Record<string, HelpTopic | undefined> = {
         ],
       },
       {
+        emoji: "🏆",
+        commands: [
+          ["/settings leaderboard set <style>", "settings_leaderboard_set"],
+          ["/settings leaderboard unset", "settings_leaderboard_unset"],
+          ["/settings leaderboard show", "settings_leaderboard_show"],
+          ["/settings leaderboard help", "settings_leaderboard_help"],
+        ],
+      },
+      {
         emoji: "⚙️",
         commands: [
           ["/settings show", "help_settings_show"],

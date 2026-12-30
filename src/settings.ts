@@ -1,6 +1,6 @@
 /**
- * Implements `/settings`, including moderator, channel, language, username, and
- * reset subcommands plus the localized command registration tree.
+ * Implements `/settings`, including moderator, channel, language, username,
+ * leaderboard, and reset subcommands plus the localized command registration tree.
  */
 import {
   ChatInputCommandInteraction,
@@ -14,7 +14,7 @@ import {
   SlashCommandBuilder,
 } from "discord.js";
 import type { Model } from "sequelize";
-import Database from "./data/postgres.ts";
+import Database, { LEADERBOARD_STYLES } from "./data/postgres.ts";
 import Language, { LANGUAGES } from "./language.ts";
 import { CardColor, cardMessage, createCard, text } from "./card.ts";
 import { helpMessage, type HelpTopic } from "./help.ts";
@@ -75,6 +75,17 @@ export const SETTINGS_HELP_TOPICS: Record<string, HelpTopic | undefined> = {
           "settings_username_unset",
         ],
         ["/settings username show", "settings_username_show"],
+      ],
+    }],
+  },
+  leaderboard: {
+    title: "settings_leaderboard_help",
+    groups: [{
+      emoji: "🏆",
+      commands: [
+        ["/settings leaderboard set <style>", "settings_leaderboard_set"],
+        ["/settings leaderboard unset", "settings_leaderboard_unset"],
+        ["/settings leaderboard show", "settings_leaderboard_show"],
       ],
     }],
   },
@@ -361,6 +372,12 @@ export default class Settings {
             description = usernameMode;
             break;
           }
+          case "leaderboard": { // /settings leaderboard show
+            title = lang.obj["settings_leaderboard_show_title"];
+            const style = await db.getLeaderboardStyle(interaction.guildId!);
+            description = lang.obj[`leaderboard_style_${style}`];
+            break;
+          }
           default: {
             title = lang.obj["error_invalid_subcommand_title"];
             description = lang.obj["error_invalid_subcommand_description"]
@@ -402,6 +419,32 @@ export default class Settings {
                 interaction,
                 lang.obj["settings_language_set_title_failed"],
                 `${lang.obj["settings_language_set_description_failed"]}${err}`,
+                lang,
+                CardColor.Error,
+              );
+            }
+            break;
+          }
+          case "leaderboard": { // /settings leaderboard set
+            try {
+              await db.setLeaderboardStyle(
+                interaction.guildId!,
+                interaction.options.getString("style", true),
+              );
+              await Util.editReply(
+                interaction,
+                lang.obj["settings_leaderboard_set_title_success"],
+                lang.obj["settings_leaderboard_set_description_success"],
+                lang,
+                CardColor.Success,
+              );
+            } catch (err) {
+              await Util.editReply(
+                interaction,
+                lang.obj["settings_leaderboard_set_title_failed"],
+                `${
+                  lang.obj["settings_leaderboard_set_description_failed"]
+                }${err}`,
                 lang,
                 CardColor.Error,
               );
@@ -484,6 +527,29 @@ export default class Settings {
             }
             break;
           }
+          case "leaderboard": { // /settings leaderboard unset
+            try {
+              await db.unsetLeaderboardStyle(interaction.guildId!);
+              await Util.editReply(
+                interaction,
+                lang.obj["settings_leaderboard_unset_title_success"],
+                lang.obj["settings_leaderboard_unset_description_success"],
+                lang,
+                CardColor.Success,
+              );
+            } catch (err) {
+              await Util.editReply(
+                interaction,
+                lang.obj["settings_leaderboard_unset_title_failed"],
+                `${
+                  lang.obj["settings_leaderboard_unset_description_failed"]
+                }${err}`,
+                lang,
+                CardColor.Error,
+              );
+            }
+            break;
+          }
           case "username": { // /settings username unset
             try {
               await db.setUsernameMode(interaction.guildId!, 4);
@@ -529,6 +595,7 @@ export default class Settings {
           await db.resetMods(interaction.guild!.id);
           await db.resetChannels(interaction.guild!.id);
           await db.setUsernameMode(interaction.guild!.id, 4);
+          await db.unsetLeaderboardStyle(interaction.guild!.id);
           try {
             await db.unsetLanguage(interaction.guild!.id);
           } catch {
@@ -589,12 +656,14 @@ export default class Settings {
     db: Database,
     lang: { obj: { [key: string]: string } },
   ) {
-    const [mods, channels, language, usernameMode] = await Promise.all([
-      db.listMods(guildId),
-      db.listChannels(guildId),
-      db.getLanguageCode(guildId),
-      db.getUsernameMode(guildId),
-    ]);
+    const [mods, channels, language, usernameMode, leaderboardStyle] =
+      await Promise.all([
+        db.listMods(guildId),
+        db.listChannels(guildId),
+        db.getLanguageCode(guildId),
+        db.getUsernameMode(guildId),
+        db.getLeaderboardStyle(guildId),
+      ]);
     const sections = [
       [
         "🛡️",
@@ -618,6 +687,11 @@ export default class Settings {
           usernameMode?.getDataValue("mode"),
           lang.obj,
         ),
+      ],
+      [
+        "🏆",
+        "settings_leaderboard_show_title",
+        lang.obj[`leaderboard_style_${leaderboardStyle}`],
       ],
     ];
     return cardMessage(createCard(lang, {
@@ -1026,6 +1100,93 @@ export default class Settings {
               )
               .setDescriptionLocalizations({
                 de: deLocalizations.settings_username_help_description,
+              })
+          )
+      )
+      .addSubcommandGroup((subcommandgroup) =>
+        subcommandgroup
+          .setName(enLocalizations.settings_leaderboard_name)
+          .setNameLocalizations({
+            de: deLocalizations.settings_leaderboard_name,
+          })
+          .setDescription(enLocalizations.settings_leaderboard_description)
+          .setDescriptionLocalizations({
+            de: deLocalizations.settings_leaderboard_description,
+          })
+          .addSubcommand((subcommand) =>
+            subcommand
+              .setName(enLocalizations.settings_leaderboard_set_name)
+              .setNameLocalizations({
+                de: deLocalizations.settings_leaderboard_set_name,
+              })
+              .setDescription(
+                enLocalizations.settings_leaderboard_set_description,
+              )
+              .setDescriptionLocalizations({
+                de: deLocalizations.settings_leaderboard_set_description,
+              })
+              .addStringOption((option) =>
+                option
+                  .setName(enLocalizations.settings_leaderboard_set_style_name)
+                  .setNameLocalizations({
+                    de: deLocalizations.settings_leaderboard_set_style_name,
+                  })
+                  .setDescription(
+                    enLocalizations.settings_leaderboard_set_style_description,
+                  )
+                  .setDescriptionLocalizations({
+                    de: deLocalizations
+                      .settings_leaderboard_set_style_description,
+                  })
+                  .setRequired(true)
+                  .setChoices(
+                    ...LEADERBOARD_STYLES.map((style) => ({
+                      name: enLocalizations[`leaderboard_style_${style}`],
+                      name_localizations: {
+                        de: deLocalizations[`leaderboard_style_${style}`],
+                      },
+                      value: style,
+                    })),
+                  )
+              )
+          )
+          .addSubcommand((subcommand) =>
+            subcommand
+              .setName(enLocalizations.settings_leaderboard_unset_name)
+              .setNameLocalizations({
+                de: deLocalizations.settings_leaderboard_unset_name,
+              })
+              .setDescription(
+                enLocalizations.settings_leaderboard_unset_description,
+              )
+              .setDescriptionLocalizations({
+                de: deLocalizations.settings_leaderboard_unset_description,
+              })
+          )
+          .addSubcommand((subcommand) =>
+            subcommand
+              .setName(enLocalizations.settings_leaderboard_show_name)
+              .setNameLocalizations({
+                de: deLocalizations.settings_leaderboard_show_name,
+              })
+              .setDescription(
+                enLocalizations.settings_leaderboard_show_description,
+              )
+              .setDescriptionLocalizations({
+                de: deLocalizations.settings_leaderboard_show_description,
+              })
+          )
+          .addSubcommand((subcommand) =>
+            subcommand
+              .setName(enLocalizations.settings_leaderboard_help_name)
+              .setNameLocalizations({
+                de: deLocalizations.settings_leaderboard_help_name,
+              })
+              .setDescription(
+                enLocalizations.settings_leaderboard_help_description,
+              )
+              .setDescriptionLocalizations({
+                de: deLocalizations.settings_leaderboard_help_description,
               })
           )
       )
