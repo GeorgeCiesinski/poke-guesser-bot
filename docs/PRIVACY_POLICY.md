@@ -42,7 +42,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 
 Besides the database, the Bot writes technical logs to its console. Depending on how the operator runs the Bot, this output may be saved, for example by Docker. It includes:
 
-- **Guesses** — the Discord username of the player and the text they submitted, for every guess
+- **Guesses** — the Discord user ID of the player and the text they submitted, for every guess
 - **Game events** — server and channel IDs with the Pokémon names of new encounters and the progress of lightning rounds
 - **Errors and warnings** — technical details, which can include Discord IDs and, if a `/my-data` note (see Section 8) could not be posted, the username of the person who used the command
 
@@ -54,7 +54,7 @@ The Bot is not designed to store:
 - Direct messages unrelated to Bot interactions
 - Email addresses, payment information, or real-world identity documents
 - Cross-server player profiles or global accounts
-- Discord usernames or avatars in its database (the Bot displays these from Discord at runtime, and usernames appear in the log output described above)
+- Discord usernames or avatars in its database (the Bot displays these from Discord at runtime, and a username can appear in the log output in the case described above)
 
 ## 3. How Information Is Used
 
@@ -65,6 +65,8 @@ Stored information is used only to operate Bot features, including:
 - Displaying scores and leaderboards
 - Enforcing server-specific settings (channels, language, moderators)
 - Applying moderator actions such as score adjustments, delays, and timeouts
+
+Log output is used to operate the Bot and to solve problems. Guesses are logged to help players find out why a guess was not accepted, and to find mistakes in how the Bot compares guesses.
 
 The Bot does not sell user data or use it for advertising.
 

@@ -83,7 +83,9 @@ export default class Catch {
   ) {
     await modalInteraction.deferUpdate(); // PokeBot is thinking
     const guess = modalInteraction.fields.getTextInputValue("guess");
-    console.log(`${modalInteraction.user.tag} guessed ${guess}`);
+    // Needed to find out why a guess was not accepted. The privacy policy
+    // describes this output, so keep the two in line.
+    console.log(`User ${modalInteraction.user.id} guessed ${guess}`);
     if (
       (modalInteraction.guild && !modalInteraction.guild.available) ||
       !modalInteraction.guild
