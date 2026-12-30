@@ -56,8 +56,32 @@ async function logOfGuess(guess: string, db: Record<string, unknown> = {}) {
 
 Deno.test("Catch.catchModalSubmitted logs correct guesses without the user", async () => {
   const lines = await logOfGuess("25");
-  assert(lines.includes("Pikachu was guessed"));
+  assert(lines.includes("Pikachu was guessed by number"));
   assert(!lines.join("\n").includes("player"));
+});
+
+Deno.test("Catch.catchModalSubmitted logs the languages of correct guesses", async () => {
+  const db = {
+    getEncounter: () =>
+      Promise.resolve([
+        modelRow({ name: "1", language: "id" }),
+        modelRow({ name: "Fushigidane", language: "not a language" }),
+        modelRow({ name: "Bulbizarre", language: "fr" }),
+        modelRow({ name: "Bisasam", language: "de" }),
+        modelRow({ name: "Bulbasaur", language: "es" }),
+        modelRow({ name: "Bulbasaur", language: "en" }),
+      ]),
+  };
+  for (
+    const [guess, expected] of [
+      ["bisasam ", "Bulbasaur was guessed in German"],
+      ["Bulbasaur", "Bulbasaur was guessed in Spanish, English"],
+      ["Fushigidane", "Bulbasaur was guessed in not a language"],
+    ]
+  ) {
+    const lines = await logOfGuess(guess, db);
+    assert(lines.includes(expected), lines.join("\n"));
+  }
 });
 
 Deno.test("Catch.catchModalSubmitted logs other guesses with the user id", async () => {

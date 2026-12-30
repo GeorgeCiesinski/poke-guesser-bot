@@ -42,7 +42,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 
 Besides the database, the Bot writes technical logs to its console. Depending on how the operator runs the Bot, this output may be saved, for example by Docker. It includes:
 
-- **Guesses** — the name of the Pokémon when a guess is correct, without the player. For guesses that are wrong or don't count, for example during a timeout, the Discord user ID of the player, the text they submitted, and the reason
+- **Guesses** — the name of the Pokémon and the language it was guessed in when a guess is correct, without the player. For guesses that are wrong or don't count, for example during a timeout, the Discord user ID of the player, the text they submitted, and the reason
 - **Game events** — server and channel IDs with the Pokémon names of new encounters and the progress of lightning rounds
 - **Errors and warnings** — technical details, which can include Discord IDs. If a `/my-data` note (see Section 8) could not be posted, they include its text
 

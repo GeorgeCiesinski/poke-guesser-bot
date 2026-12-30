@@ -36,6 +36,28 @@ function normalizeName(name: string): string {
     .toLowerCase();
 }
 
+const languageNames = new Intl.DisplayNames(["en"], { type: "language" });
+
+/**
+ * Describes for the log how a Pokemon was guessed, such as "in German" or "by
+ * number". Languages can share a name, so all that match are listed.
+ *
+ * @param codes The PokeAPI language codes of the matching names. The Pokemon's
+ * number is stored with the code "id".
+ */
+function describeMatch(codes: string[]): string {
+  if (codes.includes("id")) return "by number";
+  const names = codes.map((code) => {
+    try {
+      return languageNames.of(code) ?? code;
+    } catch {
+      // Not a valid language tag. The log must never stop a catch.
+      return code;
+    }
+  });
+  return `in ${names.join(", ")}`;
+}
+
 /** Tells a player that the Pokemon of the card they used is gone. */
 function escapedMessage(lang: { obj: { [key: string]: string } }) {
   return ephemeralCardMessage(createCard(lang, {
@@ -180,10 +202,15 @@ export default class Catch {
               englishIndex = j;
             }
           }
+          const matchingLanguages = encounter
+            .filter((row) =>
+              normalizeName(row.getDataValue("name")) === normalizeName(guess)
+            )
+            .map((row) => row.getDataValue("language"));
           console.log(
             `${
               Util.capitalize(encounter[englishIndex].getDataValue("name"))
-            } was guessed`,
+            } was guessed ${describeMatch(matchingLanguages)}`,
           );
           let title = "";
           if (
