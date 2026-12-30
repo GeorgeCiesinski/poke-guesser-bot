@@ -382,7 +382,7 @@ Deno.test("MyData download is logged to the log channel", async () => {
 
   assertEquals(fetched, [LOG_CHANNEL_ID]);
   assertEquals(sent, [{
-    content: `<@${USER.id}> (${USER.tag}) downloaded their data`,
+    content: `<@${USER.id}> (${USER.id}) downloaded their data`,
     allowedMentions: { parse: [] },
   }]);
 });
@@ -404,7 +404,7 @@ Deno.test("MyData delete is logged only once the data is deleted", async () => {
     assertEquals(
       sent.map((m) => m.content),
       buttonId === DELETE_CONFIRM_ID
-        ? [`<@${USER.id}> (${USER.tag}) deleted their data`]
+        ? [`<@${USER.id}> (${USER.id}) deleted their data`]
         : [],
     );
   }

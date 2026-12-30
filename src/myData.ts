@@ -225,7 +225,7 @@ export default class MyData {
     const channelId = Deno.env.get(LOG_CHANNEL_ENV)?.trim();
     if (!channelId) return;
     const { user } = interaction;
-    const content = `<@${user.id}> (${user.tag}) ${action} their data`;
+    const content = `<@${user.id}> (${user.id}) ${action} their data`;
     try {
       const channel = await interaction.client.channels.fetch(channelId);
       if (!channel?.isSendable()) {
