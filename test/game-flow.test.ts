@@ -18,6 +18,70 @@ import {
   modelRow,
 } from "./helpers.ts";
 
+/** Submits a guess for a Pikachu and returns what was written to the log. */
+async function logOfGuess(guess: string, db: Record<string, unknown> = {}) {
+  const user = { id: "player-1", tag: "player#0001" };
+  const modalInteraction = createInteraction({ user });
+  Object.assign(modalInteraction, {
+    fields: { getTextInputValue: () => guess },
+  });
+  const lines: string[] = [];
+  const originalLog = console.log;
+  const originalCheckLightning = Lightning.checkLightning;
+  console.log = (...args: unknown[]) => lines.push(args.join(" "));
+  Lightning.checkLightning = () => Promise.resolve();
+  try {
+    await Catch.catchModalSubmitted(
+      createInteraction({ user }) as never,
+      modalInteraction as never,
+      createDb({
+        getEncounter: () =>
+          Promise.resolve([
+            modelRow({ name: "25", language: "id" }),
+            modelRow({ name: "pikachu", language: "en" }),
+          ]),
+        clearEncounters: () => Promise.resolve(1),
+        getArtwork: () => Promise.resolve(null),
+        addScore: () => Promise.resolve(),
+        unsetArtwork: () => Promise.resolve(1),
+        ...db,
+      }) as never,
+    );
+  } finally {
+    console.log = originalLog;
+    Lightning.checkLightning = originalCheckLightning;
+  }
+  return lines;
+}
+
+Deno.test("Catch.catchModalSubmitted logs correct guesses without the user", async () => {
+  const lines = await logOfGuess("25");
+  assert(lines.includes("Pikachu was guessed"));
+  assert(!lines.join("\n").includes("player"));
+});
+
+Deno.test("Catch.catchModalSubmitted logs other guesses with the user id", async () => {
+  assertEquals(await logOfGuess("Raichu"), [
+    "User player-1 incorrectly guessed Raichu",
+  ]);
+  assertEquals(
+    await logOfGuess("Pikachu", {
+      getTimeout: () => Promise.resolve(Date.now() + 60_000),
+    }),
+    ["User player-1 guessed Pikachu, but has a timeout or delay"],
+  );
+  assertEquals(
+    await logOfGuess("Pikachu", { clearEncounters: () => Promise.resolve(0) }),
+    [
+      "User player-1 guessed Pikachu, but the Pokemon was just caught or revealed",
+    ],
+  );
+  assertEquals(
+    await logOfGuess("Pikachu", { getEncounter: () => Promise.resolve([]) }),
+    ["User player-1 guessed Pikachu, but there is no Pokemon to guess"],
+  );
+});
+
 Deno.test("Catch.catchModalSubmitted handles correct English guesses", async () => {
   const btnInteraction = createInteraction({
     user: { id: "catcher-1", tag: "catcher#0001" },

@@ -83,13 +83,16 @@ export default class Catch {
   ) {
     await modalInteraction.deferUpdate(); // PokeBot is thinking
     const guess = modalInteraction.fields.getTextInputValue("guess");
-    // Needed to find out why a guess was not accepted. The privacy policy
-    // describes this output, so keep the two in line.
-    console.log(`User ${modalInteraction.user.id} guessed ${guess}`);
+    // Guesses that don't count are logged with the user, to find out why. The
+    // privacy policy describes this output, so keep the two in line.
+    const userId = modalInteraction.user.id;
+    const logNotCounted = (reason: string) =>
+      console.log(`User ${userId} guessed ${guess}, but ${reason}`);
     if (
       (modalInteraction.guild && !modalInteraction.guild.available) ||
       !modalInteraction.guild
     ) {
+      logNotCounted("the server is not available");
       return;
     }
     const lang = await Language.getLanguage(modalInteraction.guild.id, db);
@@ -102,6 +105,7 @@ export default class Catch {
       lang,
     );
     if (restriction) {
+      logNotCounted("has a timeout or delay");
       await btnInteraction.followUp(
         ephemeralCardMessage(
           createCard(lang, { ...restriction, color: CardColor.Error }),
@@ -118,6 +122,7 @@ export default class Catch {
         db,
       )
     ) {
+      logNotCounted("the Pokemon is gone");
       await btnInteraction.followUp(escapedMessage(lang));
       return false;
     }
@@ -142,6 +147,7 @@ export default class Catch {
             btnInteraction.channelId,
           );
           if (cleared === 0) {
+            logNotCounted("the Pokemon was just caught or revealed");
             await btnInteraction.followUp(
               ephemeralCardMessage(
                 createCard(lang, {
@@ -174,6 +180,11 @@ export default class Catch {
               englishIndex = j;
             }
           }
+          console.log(
+            `${
+              Util.capitalize(encounter[englishIndex].getDataValue("name"))
+            } was guessed`,
+          );
           let title = "";
           if (
             encounter[i].getDataValue("name").toLowerCase() ===
@@ -242,6 +253,7 @@ export default class Catch {
         }
       }
       if (!guessed) {
+        console.log(`User ${userId} incorrectly guessed ${guess}`);
         await btnInteraction.followUp(
           ephemeralCardMessage(
             createCard(lang, {
@@ -253,6 +265,7 @@ export default class Catch {
         );
       }
     } else {
+      logNotCounted("there is no Pokemon to guess");
       await btnInteraction.followUp(
         ephemeralCardMessage(
           createCard(lang, {
