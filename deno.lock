@@ -3,7 +3,7 @@
   "specifiers": {
     "jsr:@std/assert@^1.0.19": "1.0.19",
     "jsr:@std/internal@^1.0.12": "1.0.12",
-    "npm:discord.js@^14.28.1": "14.28.1",
+    "npm:discord.js@^14.29.0": "14.29.0",
     "npm:pg@^8.23.1": "8.23.1",
     "npm:sequelize@^6.37.8": "6.37.8"
   },
@@ -19,8 +19,8 @@
     }
   },
   "npm": {
-    "@discordjs/builders@1.15.0": {
-      "integrity": "sha512-AifaDWTw6WUDhKBn8E6mwwoyjDAcfsYq+ZE0nKSu1dMH1NLR22D3hGkNx+ctEv8NqHEHdAZnP5REteHDmn1lkA==",
+    "@discordjs/builders@1.16.0": {
+      "integrity": "sha512-QxXSh9U2iXKCRaNdzQasjJ/cDIellQ0V+NkKBgs6YZ8RB+cnw08nFQXPGqDki5rN+a9uO8rERjs73mhx59RzbQ==",
       "dependencies": [
         "@discordjs/formatters",
         "@discordjs/util",
@@ -123,11 +123,11 @@
         "ms"
       ]
     },
-    "discord-api-types@0.38.58": {
-      "integrity": "sha512-6utghVho47hBzmx8nIp+pKEDDNIlVk6On/J5Y1Q529payNLZjBsrw+mt+G5Y3NYRE3kgta6eBx5hRYVyfHGdOA=="
+    "discord-api-types@0.38.65": {
+      "integrity": "sha512-v6R2dR7/PW0+lItDQJcgQA/40pxPXJ/ofLiqjEEYBK8SsrMxQA5Fis26G8H/2iDgpCzYYwJk1QOp45U2VM2ZYQ=="
     },
-    "discord.js@14.28.1": {
-      "integrity": "sha512-Je5OcqgurnIUQK4vR+gQnmzOf/lNQsD6d/UkV8ZOj+bFa5zJXPyiGXlbywp2EagwshVT18y7YNQNSRd3FjYkDw==",
+    "discord.js@14.29.0": {
+      "integrity": "sha512-zx4AikaeHwGD5wePz4h7GO9cZ4mztuolSxkTurwbTkJPcVNeTj65na/oYE8SVskGHspi4ryvQeQq/HAkXw24PA==",
       "dependencies": [
         "@discordjs/builders",
         "@discordjs/collection@1.5.3",
@@ -160,8 +160,8 @@
     "lodash@4.18.1": {
       "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="
     },
-    "magic-bytes.js@1.13.1": {
-      "integrity": "sha512-x5sn4UX2k5gCWlcfmoFwG4TPie8+dctESyqOBdhB5p6MsgWXdBKGmt9nXPObj/JI50TTL928lc5Yt1WntMn1bw=="
+    "magic-bytes.js@1.14.7": {
+      "integrity": "sha512-fcht2EdoJstPBTH0iokmZeO8of1fSN4esbKZhVeplPL4ZUs8uK4DOfmyQYq6EbTtf3x4Th1ao/ZXE0sKoE5CrQ=="
     },
     "moment-timezone@0.5.48": {
       "integrity": "sha512-f22b8LV1gbTO2ms2j2z13MuPogNoh5UzxL3nzNAYKGraILnbGc9NEE6dyiiiLv46DGRb8A4kg8UKWLjPthxBHw==",
@@ -283,8 +283,8 @@
     "undici-types@7.19.2": {
       "integrity": "sha512-qYVnV5OEm2AW8cJMCpdV20CDyaN3g0AjDlOGf1OW4iaDEx8MwdtChUp4zu4H0VP3nDRF/8RKWH+IPp9uW0YGZg=="
     },
-    "undici@6.29.1": {
-      "integrity": "sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA=="
+    "undici@6.29.2": {
+      "integrity": "sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w=="
     },
     "uuid@8.3.2": {
       "integrity": "sha512-+NYs2QeMWy+GWFOEm9xnn6HCDp0l7QBD7ml8zLUmJ+93Q5NF0NocErnwkTkXVFNiX3/fpC6afS8Dhb/gz7R7eg==",
@@ -300,8 +300,8 @@
         "@types/node"
       ]
     },
-    "ws@8.22.2": {
-      "integrity": "sha512-/rEZ2ejown2N5gxVTHUu9bVVC7ttu0/Tgzf5hbTOixR3Fs7mbbXgn2DbdbcKgJOmpQMtrIUWivtYuVMnp/W/yA=="
+    "ws@8.23.4": {
+      "integrity": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw=="
     },
     "xtend@4.0.2": {
       "integrity": "sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ=="
@@ -310,7 +310,7 @@
   "workspace": {
     "dependencies": [
       "jsr:@std/assert@^1.0.19",
-      "npm:discord.js@^14.28.1",
+      "npm:discord.js@^14.29.0",
       "npm:pg@^8.23.1",
       "npm:sequelize@^6.37.8"
     ]
