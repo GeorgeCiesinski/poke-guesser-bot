@@ -8,6 +8,11 @@ import LanguageApi from "../language.ts";
 import Util from "../util.ts";
 import { GuildChannel, GuildMember, Role } from "discord.js";
 
+/** How `/leaderboard` is shown: as text components or as a drawn image. */
+export const LEADERBOARD_STYLES = ["components", "image"] as const;
+export type LeaderboardStyle = typeof LEADERBOARD_STYLES[number];
+export const DEFAULT_LEADERBOARD_STYLE: LeaderboardStyle = "components";
+
 export default class Database {
   private db: Sequelize;
 
@@ -26,6 +31,7 @@ export default class Database {
   private Lightning = class extends Model {};
   private Delay = class extends Model {};
   private Timeout = class extends Model {};
+  private LeaderboardStyle = class extends Model {};
 
   /**
    * Configures Sequelize and initializes all bot models. Call `connect` and
@@ -311,6 +317,23 @@ export default class Database {
       {
         sequelize: this.db,
         modelName: "timeout",
+        timestamps: false,
+      },
+    );
+    this.LeaderboardStyle.init(
+      {
+        serverId: {
+          type: DataTypes.STRING,
+          primaryKey: true,
+        },
+        style: {
+          type: DataTypes.STRING,
+          allowNull: false,
+        },
+      },
+      {
+        sequelize: this.db,
+        modelName: "leaderboardStyle",
         timestamps: false,
       },
     );
@@ -1324,6 +1347,41 @@ export default class Database {
    */
   async unsetTimeout(serverId: string, userId: string): Promise<boolean> {
     return (await this.Timeout.destroy({ where: { serverId, userId } })) > 0;
+  }
+
+  /**
+   * Gets how a guild's leaderboard is shown.
+   *
+   * @param serverId The Discord guild id.
+   * @returns The chosen style, or the default when none is set.
+   */
+  async getLeaderboardStyle(serverId: string): Promise<LeaderboardStyle> {
+    const row = await this.LeaderboardStyle.findOne({ where: { serverId } });
+    const style = row?.getDataValue("style");
+    return LEADERBOARD_STYLES.find((known) => known === style) ??
+      DEFAULT_LEADERBOARD_STYLE;
+  }
+
+  /**
+   * Sets how a guild's leaderboard is shown.
+   *
+   * @param serverId The Discord guild id.
+   * @param style One of `LEADERBOARD_STYLES`.
+   */
+  async setLeaderboardStyle(serverId: string, style: string) {
+    if (!LEADERBOARD_STYLES.some((known) => known === style)) {
+      throw new Error(`unknown leaderboard style ${style}`);
+    }
+    await this.LeaderboardStyle.upsert({ serverId, style });
+  }
+
+  /**
+   * Resets how a guild's leaderboard is shown to the default.
+   *
+   * @param serverId The Discord guild id.
+   */
+  async unsetLeaderboardStyle(serverId: string) {
+    await this.LeaderboardStyle.destroy({ where: { serverId } });
   }
 
   /**

@@ -106,7 +106,7 @@ export default class Championship {
       await replyNoScores();
       return;
     }
-    const leaderboard = await Leaderboard.buildCard(
+    const { card: leaderboard, files } = await Leaderboard.buildCard(
       interaction,
       scores,
       db,
@@ -116,6 +116,7 @@ export default class Championship {
     await interaction.followUp({
       ...message,
       components: [...message.components, leaderboard],
+      files,
     });
     // Only delete the scores once their final state is posted.
     await db.resetScores(interaction.guildId!);

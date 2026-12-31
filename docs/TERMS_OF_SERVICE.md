@@ -16,7 +16,7 @@ Poke Guesser Bot is an open-source Discord bot that provides Pokémon-themed gue
 - Player guesses submitted through Discord modals
 - Lightning rounds via `/lightning`
 - Score tracking, `/leaderboard`, and `/score`
-- Server configuration through `/settings` (mods, allowed channels, language, username display)
+- Server configuration through `/settings` (mods, allowed channels, language, username display, leaderboard style)
 - Moderator tools through `/mod` (score adjustments and related commands)
 
 The Bot is provided **free of charge**. It does not offer paid features, subscriptions, or user accounts.

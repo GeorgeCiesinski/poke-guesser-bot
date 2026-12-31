@@ -32,6 +32,7 @@ async function run(
     fail = false,
     button = CHAMPIONSHIP_CONFIRM_ID as string | null,
     endedMeanwhile = false,
+    style = "components",
   } = {},
 ) {
   const members = Object.fromEntries(
@@ -75,6 +76,7 @@ async function run(
           : scores.map(([userId, score]) => modelRow({ userId, score })),
       ),
     getUsernameMode: () => Promise.resolve(null),
+    getLeaderboardStyle: () => Promise.resolve(style),
     resetScores: (guildId: string) => {
       calls.push({ name: "resetScores", args: [guildId] });
       return Promise.resolve(scores.length);
@@ -107,6 +109,22 @@ Deno.test("Championship posts champion and leaderboard, then clears scores", asy
   assertMatch(text, /2\. gary/);
   assertEquals(calls[3].args, ["guild-1"]);
   assertMatch(textOf(calls[4].args[0]), /renewed/);
+});
+
+Deno.test("Championship attaches the leaderboard image", async () => {
+  const { fetch } = globalThis;
+  globalThis.fetch = () => Promise.reject(new Error("offline"));
+  try {
+    const calls = await run([["ash", 9], ["gary", 4]], { style: "image" });
+    const announcement = calls[2].args[0] as { files: { name: string }[] };
+    assertEquals(announcement.files.map(({ name }) => name), [
+      "leaderboard.png",
+    ]);
+    assertMatch(textOf(announcement), /<@ash>.* 9 pokémon/);
+    assert(calls.some((call) => call.name === "resetScores"));
+  } finally {
+    globalThis.fetch = fetch;
+  }
 });
 
 Deno.test("Championship names every champion on a tie", async () => {

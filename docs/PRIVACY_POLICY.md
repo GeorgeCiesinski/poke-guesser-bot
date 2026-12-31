@@ -35,6 +35,7 @@ When the Bot is used in a Discord server, it may store the following in a Postgr
 - **Lightning round state** — remaining loop count for active lightning rounds
 - **Language preference** — per-server language setting
 - **Username display mode** — how player names appear in Bot messages
+- **Leaderboard style** — whether a server shows its leaderboard as text or as an image
 - **Moderator allowlist** — which users or roles may use moderator commands
 - **Delays and timeouts** — how long a moderator restricted a user from guessing in a server
 
